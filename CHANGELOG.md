@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1 (unreleased)
+
+- fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
+- fix `Client::sendRequest()` and `ClientMulti::add_request()` dropping the body and protocol version of a PSR-7 request that is not a `Httpful\Request`
+- test: cover these and other contracts against the local test server instead of external hosts, so the Infection MSI gate on PHP 8.5 no longer depends on them
+
 ## 3.3.0 (2026-12-17)
 
 - allow "voku/portable-utf8" `^7.0` next to `~6.1` (7.0 requires "voku/portable-ascii" `^3.0`); the tests pass with both

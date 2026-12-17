@@ -46,7 +46,7 @@ class Client implements ClientInterface
         $request = Request::download($uri, $file_path);
 
         if ($timeout > 0) {
-            $request->withTimeout($timeout)
+            $request = $request->withTimeout($timeout)
                 ->withConnectionTimeoutInSeconds($timeout / 10);
         }
 
@@ -316,14 +316,15 @@ class Client implements ClientInterface
             /** @var RequestInterface $request */
             $request = $request;
 
-            /** @var Request $requestNew */
-            $requestNew = Request::{$request->getMethod()}($request->getUri());
-            $requestNew->withHeaders($request->getHeaders());
-            $requestNew->withProtocolVersion($request->getProtocolVersion());
-            $requestNew->withBody($request->getBody());
-            $requestNew->withRequestTarget($request->getRequestTarget());
-
-            $request = $requestNew;
+            // Request is immutable: keep the returned copies, or the headers,
+            // protocol version and body of the PSR-7 request are lost. The request
+            // target is not copied: the URI already holds its path and query, and
+            // Request::withRequestTarget() would write the query into the path.
+            /** @var Request $request */
+            $request = Request::{$request->getMethod()}($request->getUri())
+                ->withHeaders($request->getHeaders())
+                ->withProtocolVersion($request->getProtocolVersion())
+                ->withBody($request->getBody());
         }
 
         return $request->send();
