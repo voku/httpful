@@ -205,126 +205,126 @@ final class ClientMultiAndPromiseTest extends TestCase
     public function testClientMultiAddGet(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_get('http://localhost:1349/');
+        $result = $cm->add_get('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddGetWithParams(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_get('http://localhost:1349/', ['q' => 'test']);
+        $result = $cm->add_get('http://' . \TEST_SERVER . '/', ['q' => 'test']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddGetJson(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_get_json('http://localhost:1349/');
+        $result = $cm->add_get_json('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddGetForm(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_get_form('http://localhost:1349/');
+        $result = $cm->add_get_form('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddGetDom(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_get_dom('http://localhost:1349/');
+        $result = $cm->add_get_dom('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddGetXml(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->get_xml('http://localhost:1349/');
+        $result = $cm->get_xml('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddHtml(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_html('http://localhost:1349/');
+        $result = $cm->add_html('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddHead(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_head('http://localhost:1349/');
+        $result = $cm->add_head('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddOptions(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_options('http://localhost:1349/');
+        $result = $cm->add_options('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPost(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_post('http://localhost:1349/', ['key' => 'value']);
+        $result = $cm->add_post('http://' . \TEST_SERVER . '/', ['key' => 'value']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPostJson(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_post_json('http://localhost:1349/', ['key' => 'value']);
+        $result = $cm->add_post_json('http://' . \TEST_SERVER . '/', ['key' => 'value']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPostForm(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_post_form('http://localhost:1349/', ['key' => 'value']);
+        $result = $cm->add_post_form('http://' . \TEST_SERVER . '/', ['key' => 'value']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPostXml(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_post_xml('http://localhost:1349/', '<root><item>1</item></root>');
+        $result = $cm->add_post_xml('http://' . \TEST_SERVER . '/', '<root><item>1</item></root>');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPostDom(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_post_dom('http://localhost:1349/');
+        $result = $cm->add_post_dom('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPatch(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_patch('http://localhost:1349/', ['key' => 'value']);
+        $result = $cm->add_patch('http://' . \TEST_SERVER . '/', ['key' => 'value']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddPut(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_put('http://localhost:1349/', ['key' => 'value']);
+        $result = $cm->add_put('http://' . \TEST_SERVER . '/', ['key' => 'value']);
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddDelete(): void
     {
         $cm = new ClientMulti();
-        $result = $cm->add_delete('http://localhost:1349/');
+        $result = $cm->add_delete('http://' . \TEST_SERVER . '/');
         static::assertSame($cm, $result);
     }
 
     public function testClientMultiAddRequest(): void
     {
         $cm = new ClientMulti();
-        $req = Request::get('http://localhost:1349/');
+        $req = Request::get('http://' . \TEST_SERVER . '/');
         $result = $cm->add_request($req);
         static::assertSame($cm, $result);
     }
@@ -335,7 +335,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithBasicAuth(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withBasicAuth('user', 'pass');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -343,7 +343,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithTimeout(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withTimeout(5.0);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -351,7 +351,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithConnectionTimeout(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withConnectionTimeoutInSeconds(0.5);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -359,7 +359,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithFollowRedirects(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->followRedirects(true);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -368,13 +368,13 @@ final class ClientMultiAndPromiseTest extends TestCase
     public function testCurlPrepWithDebug(): void
     {
         // debug is a private field, just test that _curlPrep() doesn't throw for a HEAD request
-        $req = Request::head('http://localhost:1349/');
+        $req = Request::head('http://' . \TEST_SERVER . '/');
         static::assertSame($req, $req->_curlPrep());
     }
 
     public function testCurlPrepWithProtocolVersion10(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withProtocolVersion(Http::HTTP_1_0);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -382,7 +382,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithProtocolVersion20(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withProtocolVersion(Http::HTTP_2_0);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -390,7 +390,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithUnknownProtocolVersion(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withProtocolVersion('99.0');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -398,21 +398,21 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepPost(): void
     {
-        $req = Request::post('http://localhost:1349/', ['key' => 'value'], Mime::JSON);
+        $req = Request::post('http://' . \TEST_SERVER . '/', ['key' => 'value'], Mime::JSON);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
     }
 
     public function testCurlPrepHead(): void
     {
-        $req = Request::head('http://localhost:1349/');
+        $req = Request::head('http://' . \TEST_SERVER . '/');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
     }
 
     public function testCurlPrepWithAdditionalCurlOpts(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withCurlOption(\CURLOPT_VERBOSE, false);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -420,7 +420,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithParams(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withParams(['a' => '1', 'b' => '2']);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -428,7 +428,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithPort(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withPort(1349);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -436,7 +436,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithKeepAlive(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->enableKeepAlive(30);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -444,7 +444,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithCacheControl(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withCacheControl('no-cache');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -452,7 +452,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithExpectedType(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withExpectedType(Mime::JSON);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -460,7 +460,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithCustomAcceptHeader(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withHeader('Accept', 'application/json');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -468,7 +468,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithUserAgent(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withHeader('User-Agent', 'MyTestAgent/1.0');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -476,7 +476,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithStrictSSL(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->enableStrictSSL();
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -484,7 +484,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithNoStrictSSL(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->disableStrictSSL();
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -493,7 +493,7 @@ final class ClientMultiAndPromiseTest extends TestCase
     public function testCurlPrepWithSendCallback(): void
     {
         $called = false;
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->beforeSend(static function () use (&$called) {
                 $called = true;
             });
@@ -504,7 +504,7 @@ final class ClientMultiAndPromiseTest extends TestCase
     public function testCurlPrepWithDownload(): void
     {
         $tmpFile = \tempnam(\sys_get_temp_dir(), 'req_dl_');
-        $req = Request::download('http://localhost:1349/', $tmpFile);
+        $req = Request::download('http://' . \TEST_SERVER . '/', $tmpFile);
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
         @unlink($tmpFile . '.pccdownload');
@@ -513,7 +513,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithProxy(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withProxy('http://proxy.example.com:3128');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -521,7 +521,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testCurlPrepWithNtlmAuth(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withNtlmAuth('user', 'pass');
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -535,7 +535,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testRequestNeverSerializePayload(): void
     {
-        $req = Request::post('http://localhost:1349/', 'raw body')
+        $req = Request::post('http://' . \TEST_SERVER . '/', 'raw body')
             ->neverSerializePayload();
         $prepped = $req->_curlPrep();
         static::assertSame($req, $prepped);
@@ -543,14 +543,14 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testRequestDisableAutoParsing(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->disableAutoParsing();
         static::assertFalse($req->isAutoParse());
     }
 
     public function testRequestClearHelperData(): void
     {
-        $req = Request::get('http://localhost:1349/');
+        $req = Request::get('http://' . \TEST_SERVER . '/');
         $req->_curlPrep();
         // clearHelperData only clears helperData, not curl
         $req->clearHelperData();
@@ -559,7 +559,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testRequestBuildResponse(): void
     {
-        $req = Request::get('http://localhost:1349/');
+        $req = Request::get('http://' . \TEST_SERVER . '/');
         $req->_curlPrep();
         $curl = $req->_curl();
         static::assertNotNull($curl);
@@ -570,7 +570,7 @@ final class ClientMultiAndPromiseTest extends TestCase
 
     public function testRequestInitMulti(): void
     {
-        $req = Request::get('http://localhost:1349/');
+        $req = Request::get('http://' . \TEST_SERVER . '/');
         $multiCurl = $req->initMulti(
             static function () {
             },
@@ -584,7 +584,7 @@ final class ClientMultiAndPromiseTest extends TestCase
     {
         $cb = static function () {
         };
-        $req = Request::get('http://localhost:1349/')->beforeSend($cb);
+        $req = Request::get('http://' . \TEST_SERVER . '/')->beforeSend($cb);
         static::assertContains($cb, $req->getSendCallback());
     }
 
@@ -593,62 +593,62 @@ final class ClientMultiAndPromiseTest extends TestCase
         $cb = static function ($body) {
             return $body;
         };
-        $req = Request::get('http://localhost:1349/')->withParseCallback($cb);
+        $req = Request::get('http://' . \TEST_SERVER . '/')->withParseCallback($cb);
         static::assertSame($cb, $req->getParseCallback());
         static::assertTrue($req->hasParseCallback());
     }
 
     public function testRequestWithDigestAuth(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withDigestAuth('user', 'pass');
         static::assertTrue($req->hasDigestAuth());
     }
 
     public function testRequestWithProxy(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withProxy('proxy.example.com', 3128);
         static::assertInstanceOf(Request::class, $req);
     }
 
     public function testRequestIsJson(): void
     {
-        $req = Request::post('http://localhost:1349/', null, Mime::JSON);
+        $req = Request::post('http://' . \TEST_SERVER . '/', null, Mime::JSON);
         static::assertTrue($req->isJson());
     }
 
     public function testRequestIsUpload(): void
     {
-        $req = Request::post('http://localhost:1349/', null, Mime::UPLOAD);
+        $req = Request::post('http://' . \TEST_SERVER . '/', null, Mime::UPLOAD);
         static::assertTrue($req->isUpload());
     }
 
     public function testRequestIsStrictSsl(): void
     {
-        $req = Request::get('http://localhost:1349/')->enableStrictSSL();
+        $req = Request::get('http://' . \TEST_SERVER . '/')->enableStrictSSL();
         static::assertTrue($req->isStrictSSL());
-        $req2 = Request::get('http://localhost:1349/')->disableStrictSSL();
+        $req2 = Request::get('http://' . \TEST_SERVER . '/')->disableStrictSSL();
         static::assertFalse($req2->isStrictSSL());
     }
 
     public function testRequestHasConnectionTimeout(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withConnectionTimeoutInSeconds(1.0);
         static::assertTrue($req->hasConnectionTimeout());
     }
 
     public function testRequestHasTimeout(): void
     {
-        $req = Request::get('http://localhost:1349/')
+        $req = Request::get('http://' . \TEST_SERVER . '/')
             ->withTimeout(30.0);
         static::assertTrue($req->hasTimeout());
     }
 
     public function testRequestGetMethod(): void
     {
-        $req = Request::patch('http://localhost:1349/');
+        $req = Request::patch('http://' . \TEST_SERVER . '/');
         static::assertSame(Http::PATCH, $req->getMethod());
     }
 }
