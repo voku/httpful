@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.1 (unreleased)
+## 3.3.1 (2026-12-17)
 
 - fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
 - fix `Client::sendRequest()` and `ClientMulti::add_request()` dropping the body and protocol version of a PSR-7 request that is not a `Httpful\Request`
