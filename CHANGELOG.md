@@ -4,6 +4,8 @@
 
 - allow "voku/portable-utf8" `^7.0` next to `~6.1` (7.0 requires "voku/portable-ascii" `^3.0`); the tests pass with both
 - add the `QUERY` HTTP method ([RFC 10008](https://www.rfc-editor.org/rfc/rfc10008.html)): `Http::QUERY`, `Request::query()`, `Client::query()` / `Client::query_request()` and `ClientMulti::add_query()`. `QUERY` carries the query in the request body like `POST`, but is classified as safe and idempotent, so it is reported by `Http::safeMethods()` and `Http::idempotentMethods()`.
+- allow "php-http/promise" `1.3.*` next to `1.1.*` / `1.0.*`
+- require "psr/http-factory" `1.1.*` (was `1.0.*`)
 
 ## 3.2.0 (2026-05-05)
 
