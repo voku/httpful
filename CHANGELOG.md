@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0 (unreleased)
+## Unreleased
 
 - breaking change: verify TLS certificates by default (`CURLOPT_SSL_VERIFYPEER` on, `CURLOPT_SSL_VERIFYHOST` 2).
   Before, every request without an explicit `enableStrictSSL()` accepted any certificate, so HTTPS gave no
