@@ -123,6 +123,9 @@ final class RequestImmutabilityContractsTest extends TestCase
             'withAddedHeader'           => [static function (Request $r) {
                 return $r->withAddedHeader('X-Original', 'more');
             }],
+            'withoutHeader'             => [static function (Request $r) {
+                return $r->withoutHeader('X-Original');
+            }],
             'withBasicAuth'             => [static function (Request $r) {
                 return $r->withBasicAuth('user', 'secret');
             }],
@@ -144,12 +147,15 @@ final class RequestImmutabilityContractsTest extends TestCase
             ->withCacheControl('public')
             ->withContentCharset('UTF-8');
         $snapshot = clone $request;
+        $headers = $request->getHeaders();
 
         $new = $with($request);
 
         static::assertInstanceOf(Request::class, $new);
         static::assertNotSame($request, $new);
         static::assertEquals($snapshot, $request);
+        // compared as arrays as well, so the check does not depend on how clone copies the Headers object
+        static::assertSame($headers, $request->getHeaders());
     }
 
     public function testEmptyCacheControlKeepsTheCurrentValue(): void
