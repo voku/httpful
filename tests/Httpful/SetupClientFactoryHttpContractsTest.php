@@ -143,8 +143,11 @@ final class SetupClientFactoryHttpContractsTest extends TestCase
             Client::download('http://' . $address . '/', $file, 3);
             static::fail('a connect timeout was expected');
         } catch (\Httpful\Exception\NetworkErrorException $e) {
-            // 0.3 seconds to connect, not the whole 3 seconds
-            static::assertLessThan(2, \microtime(true) - $start);
+            // 0.3 seconds to connect, not the whole 3 seconds and not a refused connection
+            $elapsed = \microtime(true) - $start;
+            static::assertTrue($e->wasTimeout(), 'the connect attempt should time out');
+            static::assertGreaterThan(0.2, $elapsed);
+            static::assertLessThan(2, $elapsed);
         } finally {
             \ini_set('error_log', (string) $errorLog);
             @\unlink($file);

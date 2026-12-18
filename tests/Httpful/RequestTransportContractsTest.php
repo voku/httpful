@@ -121,6 +121,7 @@ final class RequestTransportContractsTest extends TestCase
             $request->send();
             static::fail('a connect timeout was expected');
         } catch (NetworkErrorException $e) {
+            static::assertTrue($e->wasTimeout(), 'the connect attempt should time out');
             static::assertLessThan(1.5, \microtime(true) - $start);
         } finally {
             foreach ($fillers as $filler) {
