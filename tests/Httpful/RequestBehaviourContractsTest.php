@@ -165,6 +165,10 @@ final class RequestBehaviourContractsTest extends TestCase
 
     public function testCacheFilesAreWritableByDefault(): void
     {
+        if (!\defined('CURLOPT_ALTSVC_CTRL') && !\defined('CURLOPT_HSTS_CTRL')) {
+            self::markTestSkipped('Alt-Svc and HSTS curl options are not supported by this build.');
+        }
+
         $request = Request::get('http://example.com/');
         $file = \sys_get_temp_dir() . '/httpful-cache-test';
 
@@ -181,8 +185,6 @@ final class RequestBehaviourContractsTest extends TestCase
                 $request->withHstsCache($file)->getIterator()['additional_curl_opts'][\CURLOPT_HSTS_CTRL]
             );
         }
-
-        static::assertTrue(\defined('CURLOPT_ALTSVC_CTRL') || \defined('CURLOPT_HSTS_CTRL'));
     }
 
     public function testBuildResponseWithoutCurlNamesTheUri(): void
