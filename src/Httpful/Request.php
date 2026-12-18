@@ -345,7 +345,7 @@ class Request implements \IteratorAggregate, RequestInterface
             $this->serialized_payload = $this->_serializePayload($this->payload);
 
             if (
-                $this->serialized_payload
+                $this->serialized_payload !== ''
                 &&
                 $this->content_charset
                 &&
@@ -410,11 +410,11 @@ class Request implements \IteratorAggregate, RequestInterface
         $curl->setOpt(\CURLOPT_TCP_NODELAY, true);
 
         if ($this->hasTimeout()) {
-            $curl->setOpt(\CURLOPT_TIMEOUT_MS, \round($this->timeout * 1000));
+            $curl->setOpt(\CURLOPT_TIMEOUT_MS, self::_curlMilliseconds($this->timeout));
         }
 
         if ($this->hasConnectionTimeout()) {
-            $curl->setOpt(\CURLOPT_CONNECTTIMEOUT_MS, \round($this->connection_timeout * 1000));
+            $curl->setOpt(\CURLOPT_CONNECTTIMEOUT_MS, self::_curlMilliseconds($this->connection_timeout));
 
             if (\DIRECTORY_SEPARATOR !== '\\' && $this->connection_timeout < 1) {
                 $curl->setOpt(\CURLOPT_NOSIGNAL, true);
@@ -447,13 +447,23 @@ class Request implements \IteratorAggregate, RequestInterface
 
         $curl->setOpt(\CURLOPT_REDIR_PROTOCOLS, \CURLPROTO_HTTP | \CURLPROTO_HTTPS);
 
-        // set Content-Length to the size of the payload if present
-        if ($this->serialized_payload) {
+        // A download is sent as GET (see below), so it has no body to send.
+        $sendsBody = !$this->file_path_for_download
+                     &&
+                     $this->serialized_payload !== null
+                     &&
+                     $this->serialized_payload !== '';
+
+        if ($sendsBody) {
             $curl->setOpt(\CURLOPT_POSTFIELDS, $this->serialized_payload);
 
-            if (!$this->isUpload()) {
-                $this->headers->forceSet('Content-Length', $this->_determineLength($this->serialized_payload));
+            // An array is sent as multipart/form-data: cURL builds that body and knows its length.
+            if (!$this->isUpload() && !\is_array($this->serialized_payload)) {
+                $this->headers->forceSet('Content-Length', \strlen((string) $this->serialized_payload));
             }
+        } elseif ($this->method === Http::POST) {
+            // Without a body, cURL reads one from its read callback and asks the server for "100 Continue" first.
+            $curl->setOpt(\CURLOPT_POSTFIELDS, '');
         }
 
         // init
@@ -461,6 +471,8 @@ class Request implements \IteratorAggregate, RequestInterface
 
         // Solve a bug on squid proxy, NONE/411 when miss content length.
         if (
+            !$sendsBody
+            &&
             !$this->headers->offsetExists('Content-Length')
             &&
             !$this->isUpload()
@@ -522,6 +534,19 @@ class Request implements \IteratorAggregate, RequestInterface
         // DEBUG
         //var_dump($this->_headers->toArray(), $this->_raw_headers);
 
+        if ($sendsBody) {
+            // cURL sets the Content-Length of the body itself. The raw headers show it, but a header set here would also
+            // be sent on the GET without a body that follows a 302 redirect, and the server would wait for that body.
+            $headers = \array_values(
+                \array_filter(
+                    $headers,
+                    static function (string $header): bool {
+                        return \stripos($header, 'Content-Length:') !== 0;
+                    }
+                )
+            );
+        }
+
         /** @noinspection AlterInForeachInspection */
         foreach ($headers as &$header) {
             $pos_tmp = \strpos($header, ': ');
@@ -535,6 +560,10 @@ class Request implements \IteratorAggregate, RequestInterface
             }
         }
         $curl->setOpt(\CURLOPT_HTTPHEADER, $headers);
+
+        // PHP collects the sent headers for CURLINFO_HEADER_OUT through cURL's debug callback, which takes the place of
+        // the verbose output. Switching it off also switches CURLOPT_VERBOSE off, so this comes before both are set.
+        $curl->setOpt(\CURLINFO_HEADER_OUT, !$this->debug && empty($this->additional_curl_opts[\CURLOPT_VERBOSE]));
 
         if ($this->debug) {
             $curl->setOpt(\CURLOPT_VERBOSE, true);
@@ -608,22 +637,9 @@ class Request implements \IteratorAggregate, RequestInterface
             $params = $this->params;
         }
 
-        $queryString = \http_build_query($params);
-
-        if (\strpos((string) $this->uri, '?') !== false) {
-            $this->_withUri(
-                $this->uri->withQuery(
-                    \substr(
-                        (string) $this->uri,
-                        0,
-                        \strpos((string) $this->uri, '?')
-                    )
-                )
-            );
-        }
-
-        if (\count($params)) {
-            $this->_withUri($this->uri->withQuery($queryString));
+        // A query that parses to no parameters ("?&") is dropped.
+        if ($params !== [] || \strpos((string) $this->uri, '?') !== false) {
+            $this->_withUri($this->uri->withQuery(\http_build_query($params)));
         }
     }
 
@@ -1368,10 +1384,18 @@ class Request implements \IteratorAggregate, RequestInterface
     {
         $new = clone $this;
 
+        // (string) 1.0 is "1" and (string) 2.0 is "2": accept the versions as numbers and with or without ".0"
+        $version = (string) $version;
+        $version = [
+            '1'   => Http::HTTP_1_0,
+            '2.0' => Http::HTTP_2_0,
+            '3.0' => Http::HTTP_3,
+        ][$version] ?? $version;
+
         $new->protocol_version = $version;
         $new->curl_http_version = null;
 
-        switch ((string) $version) {
+        switch ($version) {
             case Http::HTTP_1_0:
                 $new->curl_http_version = \CURL_HTTP_VERSION_1_0;
 
@@ -3848,17 +3872,15 @@ class Request implements \IteratorAggregate, RequestInterface
     }
 
     /**
-     * @param mixed $str payload
+     * cURL reads a timeout of 0 ms as "no limit", so a timeout above 0 that rounds to 0 ms is sent as 1 ms.
      *
-     * @return int length of payload in bytes
+     * @param float|int|string $seconds
+     *
+     * @return int
      */
-    private function _determineLength($str): int
+    private static function _curlMilliseconds($seconds): int
     {
-        if ($str === null || \is_array($str)) {
-            return 0;
-        }
-
-        return \strlen((string) $str);
+        return \max((int) \round((float) $seconds * 1000), (float) $seconds > 0 ? 1 : 0);
     }
 
     /**
@@ -3915,7 +3937,7 @@ class Request implements \IteratorAggregate, RequestInterface
      */
     private function _serializePayload($payload)
     {
-        if (empty($payload)) {
+        if ($payload === '' || $payload === []) {
             return '';
         }
 
@@ -3971,7 +3993,8 @@ class Request implements \IteratorAggregate, RequestInterface
     {
         $this->_withMimeType($mimeType);
 
-        if (!empty($payload)) {
+        // "0" and 0 are a body or a form value; only nothing is nothing
+        if ($payload !== null && $payload !== '' && $payload !== []) {
             if (\is_array($payload)) {
                 foreach ($payload as $keyInner => $valueInner) {
                     $this->_setBody($valueInner, $keyInner, $mimeType);
