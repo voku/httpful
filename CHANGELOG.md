@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.1 (2026-12-18)
 
 - fix `Request::serializePayloadMode()`, `alwaysSerializePayload()`, `neverSerializePayload()` and
   `smartSerializePayload()` changing the request they were called on: they now return a changed copy, like the
