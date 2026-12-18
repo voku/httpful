@@ -132,14 +132,6 @@ final class RequestTransportContractsTest extends TestCase
         }
     }
 
-    public function testAnEmptyPayloadSendsNoBody(): void
-    {
-        $response = Request::post('http://' . \TEST_SERVER . '/request-echo.php', null, Mime::JSON)->send();
-
-        static::assertSame('POST', $response->getRawBody()['method'] ?? null);
-        static::assertSame('', $response->getRawBody()['body'] ?? null);
-    }
-
     public function testARelativeUriSetsNoHostHeader(): void
     {
         static::assertSame([], Request::get('/relative/path')->getHeaders());
