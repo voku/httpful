@@ -5,6 +5,7 @@
 - fix `Request::serializePayloadMode()`, `alwaysSerializePayload()`, `neverSerializePayload()` and
   `smartSerializePayload()` changing the request they were called on: they now return a changed copy, like the
   `with*()` methods. Code that called them without using the returned request has to use it now.
+- fix: the Composer dist archive no longer ships "infection.json5" and "renovate.json"
 
 ## 4.0.0 (2026-12-18)
 

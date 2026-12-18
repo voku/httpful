@@ -20,3 +20,5 @@
 /AGENTS.md export-ignore
 /CLAUDE.md export-ignore
 /.claude export-ignore
+/infection.json5 export-ignore
+/renovate.json export-ignore
