@@ -155,6 +155,11 @@ final class MultiCurlContractsTest extends TestCase
         return $events;
     }
 
+    /**
+     * Small: a broken refill loop must fail fast under --enforce-time-limit.
+     *
+     * @small
+     */
     public function testConcurrencyOneRunsTheRequestsOneAfterAnother(): void
     {
         static::assertSame(
@@ -163,6 +168,11 @@ final class MultiCurlContractsTest extends TestCase
         );
     }
 
+    /**
+     * Small: a broken refill loop must fail fast under --enforce-time-limit.
+     *
+     * @small
+     */
     public function testConcurrencyTwoStartsTwoRequestsAtOnce(): void
     {
         $events = self::runInOrder(3, 2, new MultiCurl());
