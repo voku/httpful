@@ -62,6 +62,76 @@ final class RequestTransportContractsTest extends TestCase
         $request->send();
     }
 
+    public function testBasicAuthIsSent(): void
+    {
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withBasicAuth('user', 'secret')
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        static::assertSame('Basic ' . \base64_encode('user:secret'), $response->getRawBody()['headers']['authorization'] ?? null);
+    }
+
+    public function testRedirectsAreFollowedWhenAsked(): void
+    {
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php?redirect=2')
+            ->followRedirects()
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        static::assertSame(200, $response->getStatusCode());
+        static::assertSame('/request-echo.php?redirect=0', $response->getRawBody()['uri'] ?? null);
+    }
+
+    public function testTheRedirectLimitIsUsed(): void
+    {
+        $request = Request::get('http://' . \TEST_SERVER . '/request-echo.php?redirect=2')
+            ->followRedirects(1)
+            ->withErrorHandler(static function (): void {
+            });
+
+        $this->expectException(NetworkErrorException::class);
+
+        $request->send();
+    }
+
+    public function testASubMillisecondConnectTimeoutIsRoundedUpNotDropped(): void
+    {
+        // a listening socket with a full backlog never completes the TCP handshake
+        $context = \stream_context_create(['socket' => ['backlog' => 0]]);
+        $server = \stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr, \STREAM_SERVER_BIND | \STREAM_SERVER_LISTEN, $context);
+        static::assertIsResource($server, $errstr);
+        $address = (string) \stream_socket_get_name($server, false);
+
+        $fillers = [];
+        for ($i = 0; $i < 3; ++$i) {
+            $fillers[] = @\stream_socket_client('tcp://' . $address, $errno, $errstr, 0.2, \STREAM_CLIENT_CONNECT | \STREAM_CLIENT_ASYNC_CONNECT);
+        }
+
+        // 0.6 ms is rounded to 1 ms; rounding down to 0 would mean the default connect timeout
+        $request = Request::get('http://' . $address . '/')
+            ->withTimeout(3)
+            ->withConnectionTimeoutInSeconds(0.0006)
+            ->withErrorHandler(static function (): void {
+            });
+
+        $start = \microtime(true);
+
+        try {
+            $request->send();
+            static::fail('a connect timeout was expected');
+        } catch (NetworkErrorException $e) {
+            static::assertLessThan(1.5, \microtime(true) - $start);
+        } finally {
+            foreach ($fillers as $filler) {
+                if (\is_resource($filler)) {
+                    \fclose($filler);
+                }
+            }
+            \fclose($server);
+        }
+    }
+
     public function testAnEmptyPayloadSendsNoBody(): void
     {
         $response = Request::post('http://' . \TEST_SERVER . '/request-echo.php', null, Mime::JSON)->send();

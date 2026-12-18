@@ -152,4 +152,11 @@ final class ResponseMutationContractsTest extends TestCase
 
         static::assertSame(['a' => 1], $response->getRawBody());
     }
+
+    public function testTheFirstCharsetWins(): void
+    {
+        $response = new Response('hello', "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=ISO-8859-1; charset=UTF-8\r\n");
+
+        static::assertSame('ISO-8859-1', $response->getCharset());
+    }
 }

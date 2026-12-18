@@ -10,6 +10,12 @@ if (isset($_GET['status'])) {
     \http_response_code((int) $_GET['status']);
 }
 
+if (isset($_GET['redirect']) && (int) $_GET['redirect'] > 0) {
+    \header('Location: /request-echo.php?redirect=' . ((int) $_GET['redirect'] - 1), true, 302);
+
+    exit;
+}
+
 if (isset($_GET['cookie'])) {
     \header('Set-Cookie: ' . (string) $_GET['cookie']);
 }

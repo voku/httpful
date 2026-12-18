@@ -124,4 +124,51 @@ final class MultiCurlContractsTest extends TestCase
             \curl_multi_close($other);
         }
     }
+
+    /**
+     * @return list<string>
+     */
+    private static function runInOrder(int $requests, int $concurrency, MultiCurl $multi): array
+    {
+        $events = [];
+        $multi->setConcurrency($concurrency);
+        $multi->beforeSend(static function (Curl $curl) use (&$events): void {
+            $events[] = 'start ' . $curl->getId();
+        });
+        $multi->success(static function (Curl $curl) use (&$events): void {
+            $events[] = 'done ' . $curl->getId();
+        });
+
+        $curls = [];
+        for ($i = 0; $i < $requests; ++$i) {
+            $curls[] = $curl = new Curl(self::echoUrl());
+            $multi->addCurl($curl);
+        }
+
+        $multi->start();
+
+        foreach ($curls as $curl) {
+            // every finished handle is closed
+            static::assertFalse($curl->getCurl());
+        }
+
+        return $events;
+    }
+
+    public function testConcurrencyOneRunsTheRequestsOneAfterAnother(): void
+    {
+        static::assertSame(
+            ['start 1', 'done 1', 'start 2', 'done 2', 'start 3', 'done 3'],
+            self::runInOrder(3, 1, new MultiCurl())
+        );
+    }
+
+    public function testConcurrencyTwoStartsTwoRequestsAtOnce(): void
+    {
+        $events = self::runInOrder(3, 2, new MultiCurl());
+
+        static::assertSame(['start 1', 'start 2'], \array_slice($events, 0, 2));
+        static::assertCount(6, $events);
+        static::assertSame('start 3', $events[3]);
+    }
 }

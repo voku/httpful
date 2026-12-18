@@ -117,6 +117,18 @@ final class RequestImmutabilityContractsTest extends TestCase
             'withHttp2Tls'              => [static function (Request $r) {
                 return $r->withHttp2Tls();
             }],
+            'followRedirects'           => [static function (Request $r) {
+                return $r->followRedirects();
+            }],
+            'withAddedHeader'           => [static function (Request $r) {
+                return $r->withAddedHeader('X-Original', 'more');
+            }],
+            'withBasicAuth'             => [static function (Request $r) {
+                return $r->withBasicAuth('user', 'secret');
+            }],
+            'withContentEncoding'       => [static function (Request $r) {
+                return $r->withContentEncoding('gzip');
+            }],
         ];
     }
 

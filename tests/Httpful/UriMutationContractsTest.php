@@ -150,5 +150,7 @@ final class UriMutationContractsTest extends TestCase
     {
         static::assertSame('/a', UriResolver::removeDotSegments('/../a'));
         static::assertSame('/', UriResolver::removeDotSegments('/..'));
+        // the result "/" of an empty first segment already starts with a slash
+        static::assertSame('//', UriResolver::removeDotSegments('//.'));
     }
 }
