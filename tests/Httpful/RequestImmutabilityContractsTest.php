@@ -126,6 +126,9 @@ final class RequestImmutabilityContractsTest extends TestCase
             'withBasicAuth'             => [static function (Request $r) {
                 return $r->withBasicAuth('user', 'secret');
             }],
+            'withHeaders (empty)'       => [static function (Request $r) {
+                return $r->withHeaders([]);
+            }],
             'withContentEncoding'       => [static function (Request $r) {
                 return $r->withContentEncoding('gzip');
             }],
