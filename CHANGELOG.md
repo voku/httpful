@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- fix `Request::serializePayloadMode()`, `alwaysSerializePayload()`, `neverSerializePayload()` and
+  `smartSerializePayload()` changing the request they were called on: they now return a changed copy, like the
+  `with*()` methods. Code that called them without using the returned request has to use it now.
+
 ## 4.0.0 (2026-12-18)
 
 - breaking change: verify TLS certificates by default (`CURLOPT_SSL_VERIFYPEER` on, `CURLOPT_SSL_VERIFYHOST` 2).

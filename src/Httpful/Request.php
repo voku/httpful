@@ -2272,9 +2272,11 @@ class Request implements \IteratorAggregate, RequestInterface
      */
     public function serializePayloadMode(int $mode): self
     {
-        $this->serialize_payload_method = $mode;
+        $new = clone $this;
 
-        return $this;
+        $new->serialize_payload_method = $mode;
+
+        return $new;
     }
 
     /**

@@ -135,6 +135,18 @@ final class RequestImmutabilityContractsTest extends TestCase
             'withContentEncoding'       => [static function (Request $r) {
                 return $r->withContentEncoding('gzip');
             }],
+            'serializePayloadMode'      => [static function (Request $r) {
+                return $r->serializePayloadMode(Request::SERIALIZE_PAYLOAD_ALWAYS);
+            }],
+            'alwaysSerializePayload'    => [static function (Request $r) {
+                return $r->alwaysSerializePayload();
+            }],
+            'neverSerializePayload'     => [static function (Request $r) {
+                return $r->neverSerializePayload();
+            }],
+            'smartSerializePayload'     => [static function (Request $r) {
+                return $r->smartSerializePayload();
+            }],
         ];
     }
 
