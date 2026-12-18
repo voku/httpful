@@ -132,6 +132,17 @@ final class RequestTransportContractsTest extends TestCase
         }
     }
 
+    public function testHttp2OverTlsDoesNotUpgradeACleartextConnection(): void
+    {
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withHttp2Tls()
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        // plain HTTP/2 (CURL_HTTP_VERSION_2_0) would ask for "Upgrade: h2c"
+        static::assertArrayNotHasKey('upgrade', $response->getRawBody()['headers'] ?? []);
+    }
+
     public function testARelativeUriSetsNoHostHeader(): void
     {
         static::assertSame([], Request::get('/relative/path')->getHeaders());

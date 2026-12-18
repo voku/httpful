@@ -81,7 +81,9 @@ Transfer-Encoding: chunked\r\n";
 
     const TEST_URL_400 = 'http://127.0.0.1:8008/400';
 
-    const TIMEOUT_URI = 'https://suckup.de/timeout.php';
+    // a local endpoint that answers after one second: a test with a shorter timeout
+    // fails fast, and a request that lost its timeout still ends instead of hanging
+    const TIMEOUT_URI = 'http://' . TEST_SERVER . '/request-echo.php?sleep_ms=1000';
 
     public function testAccept()
     {
