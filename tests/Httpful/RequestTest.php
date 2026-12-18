@@ -77,9 +77,10 @@ final class RequestTest extends TestCase
 
     public function testFalseyBody()
     {
+        // "0" is a body, not an empty one
         $r = (new Request('GET'))->withUriFromString('/')->withBodyFromString('0');
         static::assertInstanceOf(StreamInterface::class, $r->getBody());
-        static::assertSame('a:0:{}', (string) $r->getBody());
+        static::assertSame('a:1:{i:0;s:1:"0";}', (string) $r->getBody());
     }
 
     public function testCreateRequest()

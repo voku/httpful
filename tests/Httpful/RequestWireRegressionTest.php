@@ -1,0 +1,255 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Httpful\tests;
+
+use Httpful\Exception\NetworkErrorException;
+use Httpful\Http;
+use Httpful\Mime;
+use Httpful\Request;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What a Request puts on the wire: the query, the body, its length, the timeouts, the protocol version and
+ * cURL's verbose output.
+ *
+ * @internal
+ */
+final class RequestWireRegressionTest extends TestCase
+{
+    private static function echoUrl(string $query = ''): string
+    {
+        return 'http://' . \TEST_SERVER . '/request-echo.php' . ($query !== '' ? '?' . $query : '');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function echoOf(Request $request): array
+    {
+        $decoded = \json_decode((string) $request->withTimeout(5)->send()->getRawBody(), true);
+        static::assertIsArray($decoded);
+
+        return $decoded;
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function emptyQueryProvider(): array
+    {
+        return [
+            'only a question mark'         => ['?'],
+            'a query without a parameter'  => ['?&'],
+            'a query of empty separators'  => ['?&&'],
+        ];
+    }
+
+    /**
+     * @dataProvider emptyQueryProvider
+     */
+    public function testAQueryWithoutParametersIsDropped(string $query): void
+    {
+        $echo = self::echoOf(Request::get(self::echoUrl() . $query));
+
+        static::assertSame('/request-echo.php', $echo['uri']);
+    }
+
+    public function testAQueryWithParametersIsKept(): void
+    {
+        $echo = self::echoOf(Request::get(self::echoUrl('a=1&b=2')));
+
+        static::assertSame('/request-echo.php?a=1&b=2', $echo['uri']);
+    }
+
+    public function testATimeoutUnderHalfAMillisecondStillLimitsTheRequest(): void
+    {
+        // 0.4 ms rounds to 0 ms, which cURL reads as "no timeout"
+        $request = Request::get(self::echoUrl('sleep_ms=2000'))
+            ->withTimeout(0.0004)
+            ->withErrorHandler(static function (): void {
+            });
+
+        $start = \microtime(true);
+
+        try {
+            $request->send();
+            static::fail('The request should have timed out.');
+        } catch (NetworkErrorException $exception) {
+            static::assertTrue($exception->wasTimeout());
+        }
+
+        static::assertLessThan(1.5, \microtime(true) - $start);
+    }
+
+    public function testATimeoutOfZeroStillMeansNoLimit(): void
+    {
+        $echo = self::echoOf(Request::get(self::echoUrl('sleep_ms=50'))->withConnectionTimeoutInSeconds(0)->withTimeout(0));
+
+        static::assertSame('GET', $echo['method']);
+    }
+
+    public function testADownloadDoesNotAnnounceABodyItDoesNotSend(): void
+    {
+        $file = (string) \tempnam(\sys_get_temp_dir(), 'httpful-download-');
+
+        try {
+            Request::post(self::echoUrl(), 'payload', Mime::PLAIN)
+                ->withTimeout(5)
+                ->withDownload($file)
+                ->send();
+
+            $echo = \json_decode((string) \file_get_contents($file), true);
+            static::assertIsArray($echo);
+            static::assertSame('GET', $echo['method']);
+            static::assertSame('', $echo['body']);
+            static::assertSame('0', $echo['headers']['content-length'] ?? '0');
+        } finally {
+            if (\file_exists($file)) {
+                \unlink($file);
+            }
+        }
+    }
+
+    public function testVerboseOutputIsWritten(): void
+    {
+        $stderr = \fopen('php://temp', 'w+b');
+        static::assertIsResource($stderr);
+
+        Request::get(self::echoUrl())
+            ->withCurlOption(\CURLOPT_VERBOSE, true)
+            ->withCurlOption(\CURLOPT_STDERR, $stderr)
+            ->withTimeout(5)
+            ->send();
+
+        \rewind($stderr);
+        static::assertStringContainsString('> GET /request-echo.php', (string) \stream_get_contents($stderr));
+    }
+
+    /**
+     * @return array<string, array{0: float|int|string, 1: string}>
+     */
+    public static function protocolVersionProvider(): array
+    {
+        return [
+            'float 1.0'  => [1.0, Http::HTTP_1_0],
+            'string 1.0' => ['1.0', Http::HTTP_1_0],
+            'float 1.1'  => [1.1, Http::HTTP_1_1],
+            'float 2.0'  => [2.0, Http::HTTP_2_0],
+            'string 2.0' => ['2.0', Http::HTTP_2_0],
+            'int 2'      => [2, Http::HTTP_2_0],
+            'float 3.0'  => [3.0, Http::HTTP_3],
+        ];
+    }
+
+    /**
+     * @dataProvider protocolVersionProvider
+     *
+     * @param float|int|string $version
+     */
+    public function testAProtocolVersionIsKeptWhateverItsType($version, string $expected): void
+    {
+        static::assertSame($expected, Request::get(self::echoUrl())->withProtocolVersion($version)->getProtocolVersion());
+    }
+
+    public function testAFloatProtocolVersionOneIsSentAsHttp10(): void
+    {
+        $echo = self::echoOf(Request::get(self::echoUrl())->withProtocolVersion(1.0));
+
+        static::assertSame('HTTP/1.0', $echo['protocol']);
+    }
+
+    public function testAnArrayBodyThatIsNotAnUploadIsSentWhole(): void
+    {
+        $echo = self::echoOf(
+            Request::post(self::echoUrl(), null, Mime::PLAIN)
+                ->neverSerializePayload()
+                ->withBodyFromArray(['name' => 'value'])
+        );
+
+        static::assertStringContainsString('name="name"', $echo['body']);
+        static::assertSame((string) \strlen($echo['body']), $echo['headers']['content-length'] ?? null);
+    }
+
+    /**
+     * @return array<string, array{0: \Closure(): Request}>
+     */
+    public static function zeroBodyProvider(): array
+    {
+        return [
+            'payload argument'   => [static function (): Request {
+                return Request::post(self::echoUrl(), '0', Mime::PLAIN);
+            }],
+            'body from a string' => [static function (): Request {
+                return Request::post(self::echoUrl(), null, Mime::PLAIN)->withBodyFromString('0');
+            }],
+            'body from a stream' => [static function (): Request {
+                $request = Request::post(self::echoUrl(), null, Mime::PLAIN)->withBody(Http::stream('0'));
+                static::assertInstanceOf(Request::class, $request);
+
+                return $request;
+            }],
+            'form value of zero' => [static function (): Request {
+                return Request::post(self::echoUrl(), null, Mime::FORM)
+                    ->withBodyFromArray(['count' => 0, 'flag' => '0', 'off' => false])
+                    ->withExpectedType(Mime::PLAIN);
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider zeroBodyProvider
+     *
+     * @param \Closure(): Request $request
+     */
+    public function testABodyOfZeroIsSent(\Closure $request): void
+    {
+        $echo = self::echoOf($request());
+
+        static::assertContains($echo['body'], ['0', 'count=0&flag=0&off=0']);
+        static::assertSame((string) \strlen($echo['body']), $echo['headers']['content-length'] ?? null);
+    }
+
+    public function testAPostWithABodyFollowsARedirect(): void
+    {
+        $start = \microtime(true);
+
+        $echo = self::echoOf(Request::post(self::echoUrl('redirect=1'), 'payload', Mime::PLAIN)->followRedirects());
+
+        // a 302 turns the POST into a GET without a body, as browsers do
+        static::assertSame('GET', $echo['method']);
+        static::assertSame('/request-echo.php?redirect=0', $echo['uri']);
+        static::assertSame('', $echo['body']);
+        static::assertLessThan(2.0, \microtime(true) - $start);
+    }
+
+    public function testAPostWithABodyIsSentWithItsLength(): void
+    {
+        $echo = self::echoOf(Request::post(self::echoUrl(), 'payload', Mime::PLAIN));
+
+        static::assertSame('POST', $echo['method']);
+        static::assertSame('payload', $echo['body']);
+        static::assertSame('7', $echo['headers']['content-length'] ?? null);
+    }
+
+    public function testAnEmptyPostDoesNotWaitForContinue(): void
+    {
+        $start = \microtime(true);
+
+        $echo = self::echoOf(Request::post(self::echoUrl()));
+
+        static::assertSame('POST', $echo['method']);
+        static::assertArrayNotHasKey('expect', $echo['headers']);
+        static::assertSame('0', $echo['headers']['content-length'] ?? null);
+        static::assertLessThan(0.9, \microtime(true) - $start);
+    }
+
+    public function testRawHeadersStillShowTheBodyLength(): void
+    {
+        $request = Request::post(self::echoUrl(), 'payload', Mime::PLAIN);
+        $request->_curlPrep();
+
+        static::assertStringContainsString("\r\nContent-Length: 7\r\n", $request->getRawHeaders());
+    }
+}

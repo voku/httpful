@@ -8,6 +8,17 @@
   Call `disableStrictSSL()` for a server with a self-signed certificate, or `withCaBundle()` for a private CA.
 - fix `Request::withHeader()`, `withAddedHeader()`, `withoutHeader()`, `withHeaders()` and `withPort()` changing the
   headers of the original request as well: the clone shared the `Headers` object with it (#69)
+- fix a POST with a body that gets a 302 redirect hanging until the timeout: the `Content-Length` of the body was
+  also sent on the GET that follows. cURL now sets the length of a body itself.
+- fix an empty POST waiting 1 s for `100 Continue`: it is sent with an empty body
+- fix a body or a body value of `"0"`, `0` or `false` being dropped
+- fix an array body that is not an upload (`neverSerializePayload()`) being sent with `Content-Length: 0`
+- fix a download of a request with a body announcing that body: a download is sent as GET without a body
+- fix a query that parses to no parameters (`?&`) being replaced by the whole URI
+- fix a timeout or connection timeout under 0.5 ms meaning "no limit": it is sent as 1 ms
+- fix `withProtocolVersion()` ignoring a float version (`1.0` is `"1"` as a string) and `"2.0"` / `"3.0"`
+- fix `CURLOPT_VERBOSE` (`withCurlOption()`) writing no output: `CURLINFO_HEADER_OUT` took it over, so it is off
+  while verbose output is on
 - fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
 - fix `Client::sendRequest()` and `ClientMulti::add_request()` dropping the body and protocol version of a PSR-7 request that is not a `Httpful\Request`
 - test: cover these and other contracts against the local test server instead of external hosts, so the Infection MSI gate on PHP 8.5 no longer depends on them
