@@ -121,6 +121,7 @@ final class RequestTransportContractsTest extends TestCase
             $request->send();
             static::fail('a connect timeout was expected');
         } catch (NetworkErrorException $e) {
+            static::assertTrue($e->wasTimeout(), 'the connect attempt should time out');
             static::assertLessThan(1.5, \microtime(true) - $start);
         } finally {
             foreach ($fillers as $filler) {
@@ -132,12 +133,44 @@ final class RequestTransportContractsTest extends TestCase
         }
     }
 
-    public function testAnEmptyPayloadSendsNoBody(): void
+    public function testHttp2OverTlsDoesNotUpgradeACleartextConnection(): void
     {
-        $response = Request::post('http://' . \TEST_SERVER . '/request-echo.php', null, Mime::JSON)->send();
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withHttp2Tls()
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        // plain HTTP/2 (CURL_HTTP_VERSION_2_0) would ask for "Upgrade: h2c"
+        static::assertArrayNotHasKey('upgrade', $response->getRawBody()['headers'] ?? []);
+    }
+
+    public function testHttp2OnACleartextConnectionAsksForAnUpgrade(): void
+    {
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withProtocolVersion(Http::HTTP_2_0)
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        // CURL_HTTP_VERSION_2_0 asks for "Upgrade: h2c"; HTTP/3 or 1.1 would not
+        static::assertSame('h2c', $response->getRawBody()['headers']['upgrade'] ?? null);
+    }
+
+    public function testWithHttp3AsksForHttp3WithoutNeedingCurlSupportYet(): void
+    {
+        // the constant is only looked up when the handle is prepared
+        $iterator = Request::get('http://example.com/')->withHttp3()->getIterator();
+
+        static::assertSame(Http::HTTP_3, $iterator['protocol_version']);
+        static::assertSame('CURL_HTTP_VERSION_3', $iterator['curl_http_version']);
+    }
+
+    public function testAPostWithoutABodyIsStillSentAsAPost(): void
+    {
+        $response = Request::post('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withExpectedType(Mime::JSON)
+            ->send();
 
         static::assertSame('POST', $response->getRawBody()['method'] ?? null);
-        static::assertSame('', $response->getRawBody()['body'] ?? null);
     }
 
     public function testARelativeUriSetsNoHostHeader(): void

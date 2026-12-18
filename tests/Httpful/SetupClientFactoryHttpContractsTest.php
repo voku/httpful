@@ -103,6 +103,24 @@ final class SetupClientFactoryHttpContractsTest extends TestCase
         }
     }
 
+    public function testClientDownloadStopsAtTheGivenTimeout(): void
+    {
+        $file = \sys_get_temp_dir() . '/httpful-client-download-' . \uniqid('', true);
+        // Client::download() has no error handler of its own, so keep its error_log() line out of the test output
+        $errorLog = \ini_set('error_log', \DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null');
+
+        try {
+            Client::download(self::echoUrl('sleep_ms=1300'), $file, 0.5);
+            static::fail('a timeout was expected');
+        } catch (\Httpful\Exception\NetworkErrorException $e) {
+            static::assertTrue($e->wasTimeout());
+        } finally {
+            \ini_set('error_log', (string) $errorLog);
+            @\unlink($file);
+            @\unlink($file . '.pccdownload');
+        }
+    }
+
     public function testClientDownloadConnectTimeoutIsATenthOfTheTimeout(): void
     {
         // a listening socket with a full backlog never completes the TCP handshake
@@ -125,8 +143,11 @@ final class SetupClientFactoryHttpContractsTest extends TestCase
             Client::download('http://' . $address . '/', $file, 3);
             static::fail('a connect timeout was expected');
         } catch (\Httpful\Exception\NetworkErrorException $e) {
-            // 0.3 seconds to connect, not the whole 3 seconds
-            static::assertLessThan(2, \microtime(true) - $start);
+            // 0.3 seconds to connect, not the whole 3 seconds and not a refused connection
+            $elapsed = \microtime(true) - $start;
+            static::assertTrue($e->wasTimeout(), 'the connect attempt should time out');
+            static::assertGreaterThan(0.2, $elapsed);
+            static::assertLessThan(2, $elapsed);
         } finally {
             \ini_set('error_log', (string) $errorLog);
             @\unlink($file);

@@ -12,7 +12,9 @@ use Httpful\Exception\RequestException;
 use Httpful\Handlers\DefaultMimeHandler;
 use Httpful\Handlers\HtmlMimeHandler;
 use Httpful\Handlers\JsonMimeHandler;
+use Httpful\Http;
 use Httpful\Request;
+use Httpful\Response;
 use Httpful\ServerRequest;
 use Httpful\Stream;
 use Httpful\UploadedFile;
@@ -26,6 +28,36 @@ use PHPUnit\Framework\TestCase;
  */
 final class ValueObjectContractsTest extends TestCase
 {
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public function provideHttp3TransferVersionConstants(): array
+    {
+        return [
+            'CURL_HTTP_VERSION_3'     => ['CURL_HTTP_VERSION_3'],
+            'CURL_HTTP_VERSION_3ONLY' => ['CURL_HTTP_VERSION_3ONLY'],
+        ];
+    }
+
+    /**
+     * @dataProvider provideHttp3TransferVersionConstants
+     */
+    public function testAnHttp3TransferVersionIsReportedAsHttp3(string $constant): void
+    {
+        if (!\defined($constant)) {
+            static::markTestSkipped($constant . ' is not defined by this PHP build.');
+        }
+
+        $response = new Response(
+            '',
+            "HTTP/1.1 200 OK\r\n\r\n",
+            Request::get('http://example.com/'),
+            ['http_version' => (int) \constant($constant)]
+        );
+
+        static::assertSame(Http::HTTP_3, $response->getTransferHttpVersion());
+    }
+
     public function testExceptionCodesDefaultToZero(): void
     {
         static::assertSame(0, (new ClientErrorException('failed'))->getCode());
