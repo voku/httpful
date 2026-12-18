@@ -455,13 +455,19 @@ class Response implements ResponseInterface
      * immutability of the message, and MUST return an instance that has the
      * new protocol version.
      *
-     * @param string $version HTTP protocol version
+     * @param float|int|string $version HTTP protocol version
      *
      * @return static
      */
     public function withProtocolVersion($version): \Psr\Http\Message\MessageInterface
     {
         $new = clone $this;
+
+        // A version given as a number is stored as a string, and (string) 1.0 is "1", not "1.0".
+        $version = (string) $version;
+        if ($version === '1') {
+            $version = Http::HTTP_1_0;
+        }
 
         $new->meta_data['protocol_version'] = $version;
 

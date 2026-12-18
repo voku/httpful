@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- fix `Response::withProtocolVersion()` storing a version given as a number as a number, and `1.0` as `"1"`:
+  `getProtocolVersion()` now returns `"1.0"`, `"1.1"`, `"2"` or `"3"` as the string
+
 ## 4.0.0 (2026-12-18)
 
 - breaking change: verify TLS certificates by default (`CURLOPT_SSL_VERIFYPEER` on, `CURLOPT_SSL_VERIFYHOST` 2).
