@@ -410,11 +410,11 @@ class Request implements \IteratorAggregate, RequestInterface
         $curl->setOpt(\CURLOPT_TCP_NODELAY, true);
 
         if ($this->hasTimeout()) {
-            $curl->setOpt(\CURLOPT_TIMEOUT_MS, self::_curlMilliseconds($this->timeout));
+            $curl->setOpt(\CURLOPT_TIMEOUT_MS, self::_curlMilliseconds($this->timeout ?? 0));
         }
 
         if ($this->hasConnectionTimeout()) {
-            $curl->setOpt(\CURLOPT_CONNECTTIMEOUT_MS, self::_curlMilliseconds($this->connection_timeout));
+            $curl->setOpt(\CURLOPT_CONNECTTIMEOUT_MS, self::_curlMilliseconds($this->connection_timeout ?? 0));
 
             if (\DIRECTORY_SEPARATOR !== '\\' && $this->connection_timeout < 1) {
                 $curl->setOpt(\CURLOPT_NOSIGNAL, true);
