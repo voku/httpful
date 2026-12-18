@@ -143,6 +143,35 @@ final class RequestTransportContractsTest extends TestCase
         static::assertArrayNotHasKey('upgrade', $response->getRawBody()['headers'] ?? []);
     }
 
+    public function testHttp2OnACleartextConnectionAsksForAnUpgrade(): void
+    {
+        $response = Request::get('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withProtocolVersion(Http::HTTP_2_0)
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        // CURL_HTTP_VERSION_2_0 asks for "Upgrade: h2c"; HTTP/3 or 1.1 would not
+        static::assertSame('h2c', $response->getRawBody()['headers']['upgrade'] ?? null);
+    }
+
+    public function testWithHttp3AsksForHttp3WithoutNeedingCurlSupportYet(): void
+    {
+        // the constant is only looked up when the handle is prepared
+        $iterator = Request::get('http://example.com/')->withHttp3()->getIterator();
+
+        static::assertSame(Http::HTTP_3, $iterator['protocol_version']);
+        static::assertSame('CURL_HTTP_VERSION_3', $iterator['curl_http_version']);
+    }
+
+    public function testAPostWithoutABodyIsStillSentAsAPost(): void
+    {
+        $response = Request::post('http://' . \TEST_SERVER . '/request-echo.php')
+            ->withExpectedType(Mime::JSON)
+            ->send();
+
+        static::assertSame('POST', $response->getRawBody()['method'] ?? null);
+    }
+
     public function testARelativeUriSetsNoHostHeader(): void
     {
         static::assertSame([], Request::get('/relative/path')->getHeaders());
