@@ -10,6 +10,10 @@ if (isset($_GET['status'])) {
     \http_response_code((int) $_GET['status']);
 }
 
+if (isset($_GET['cookie'])) {
+    \header('Set-Cookie: ' . (string) $_GET['cookie']);
+}
+
 if (isset($_GET['digest'])) {
     $authorization = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['PHP_AUTH_DIGEST'] ?? '');
     if (\stripos($authorization, 'Digest ') !== 0 && \stripos($authorization, 'username=') === false) {
