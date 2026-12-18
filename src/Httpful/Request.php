@@ -98,9 +98,11 @@ class Request implements \IteratorAggregate, RequestInterface
     private $raw_headers = '';
 
     /**
+     * TLS peer and host verification; on by default, see disableStrictSSL()
+     *
      * @var bool
      */
-    private $strict_ssl = false;
+    private $strict_ssl = true;
 
     /**
      * @var string
@@ -289,7 +291,6 @@ class Request implements \IteratorAggregate, RequestInterface
         // fallback
         if (!isset($this->template)) {
             $this->template = new static(Http::GET, null, $this);
-            $this->template = $this->template->disableStrictSSL();
         }
 
         $this->_setDefaultsFromTemplate()

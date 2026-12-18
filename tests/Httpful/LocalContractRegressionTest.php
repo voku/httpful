@@ -67,6 +67,22 @@ final class LocalContractRegressionTest extends TestCase
         }
     }
 
+    public function testTlsCertificatesAreVerifiedByDefault(): void
+    {
+        static::assertTrue((new Request())->isStrictSSL());
+        static::assertTrue(Request::get('https://example.com/')->isStrictSSL());
+        static::assertTrue((new Factory())->createRequest('GET', 'https://example.com/')->isStrictSSL());
+
+        LocalSelfSignedTlsServer::withServer(static function (string $url): void {
+            try {
+                Client::get($url);
+                self::fail('A self-signed certificate must be rejected without disableStrictSSL().');
+            } catch (NetworkErrorException $e) {
+                self::assertMatchesRegularExpression('/certificat/i', $e->getMessage());
+            }
+        });
+    }
+
     public function testClientSendRequestKeepsForeignBodyAndProtocolVersion(): void
     {
         $response = (new Client())->sendRequest(self::foreignPostRequest());

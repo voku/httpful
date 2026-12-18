@@ -250,7 +250,7 @@ Transfer-Encoding: chunked\r\n";
         // Our current defaults are as follows
         $r = new Request();
         static::assertSame(Http::GET, $r->getHttpMethod());
-        static::assertFalse($r->isStrictSSL());
+        static::assertTrue($r->isStrictSSL());
     }
 
     public function testDetectContentType()

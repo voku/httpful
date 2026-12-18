@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- breaking change: verify TLS certificates by default (`CURLOPT_SSL_VERIFYPEER` on, `CURLOPT_SSL_VERIFYHOST` 2).
+  Before, every request without an explicit `enableStrictSSL()` accepted any certificate, so HTTPS gave no
+  protection against a man-in-the-middle (upstream nategood/httpful made the same change in 1.0.0).
+  Call `disableStrictSSL()` for a server with a self-signed certificate, or `withCaBundle()` for a private CA.
+
 ## 3.3.1 (2026-12-17)
 
 - fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
