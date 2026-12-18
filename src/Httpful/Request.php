@@ -300,6 +300,17 @@ class Request implements \IteratorAggregate, RequestInterface
     }
 
     /**
+     * Every with*() method starts with "clone $this": without this, the clone would share the "Headers" object with the
+     * original request, and changing the headers of the new request would change the original as well.
+     *
+     * @return void
+     */
+    public function __clone()
+    {
+        $this->headers = clone $this->headers;
+    }
+
+    /**
      * Does the heavy lifting.  Uses de facto HTTP
      * library cURL to set up the HTTP request.
      * Note: It does NOT actually send the request

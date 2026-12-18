@@ -6,6 +6,8 @@
   Before, every request without an explicit `enableStrictSSL()` accepted any certificate, so HTTPS gave no
   protection against a man-in-the-middle (upstream nategood/httpful made the same change in 1.0.0).
   Call `disableStrictSSL()` for a server with a self-signed certificate, or `withCaBundle()` for a private CA.
+- fix `Request::withHeader()`, `withAddedHeader()`, `withoutHeader()`, `withHeaders()` and `withPort()` changing the
+  headers of the original request as well: the clone shared the `Headers` object with it (#69)
 
 ## 3.3.1 (2026-12-17)
 
