@@ -103,6 +103,24 @@ final class SetupClientFactoryHttpContractsTest extends TestCase
         }
     }
 
+    public function testClientDownloadStopsAtTheGivenTimeout(): void
+    {
+        $file = \sys_get_temp_dir() . '/httpful-client-download-' . \uniqid('', true);
+        // Client::download() has no error handler of its own, so keep its error_log() line out of the test output
+        $errorLog = \ini_set('error_log', \DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null');
+
+        try {
+            Client::download(self::echoUrl('sleep_ms=1300'), $file, 0.5);
+            static::fail('a timeout was expected');
+        } catch (\Httpful\Exception\NetworkErrorException $e) {
+            static::assertTrue($e->wasTimeout());
+        } finally {
+            \ini_set('error_log', (string) $errorLog);
+            @\unlink($file);
+            @\unlink($file . '.pccdownload');
+        }
+    }
+
     public function testClientDownloadConnectTimeoutIsATenthOfTheTimeout(): void
     {
         // a listening socket with a full backlog never completes the TCP handshake
