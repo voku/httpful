@@ -22,6 +22,8 @@
 - fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
 - fix `Client::sendRequest()` and `ClientMulti::add_request()` dropping the body and protocol version of a PSR-7 request that is not a `Httpful\Request`
 - test: cover these and other contracts against the local test server instead of external hosts, so the Infection MSI gate on PHP 8.5 no longer depends on them
+- fix `Response::withProtocolVersion()` storing a version given as a number as a number, and `1.0` as `"1"`:
+  `getProtocolVersion()` now returns `"1.0"`, `"1.1"`, `"2"` or `"3"` as the string
 
 ## 3.3.0 (2026-12-17)
 
