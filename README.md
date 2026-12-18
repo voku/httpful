@@ -122,6 +122,17 @@ echo $response->getTransferHttpVersion() . "\n";
 echo $response->getTotalTime() . "\n";
 ```
 
+TLS certificates are verified by default (peer and host name). For a private CA, pass its bundle with
+`withCaBundle()`; only for a test server with a self-signed certificate turn verification off explicitly:
+
+```php
+<?php
+
+$response = \Httpful\Request::get('https://localhost:8443/')
+    ->disableStrictSSL()
+    ->send();
+```
+
 # Installation
 
 ```shell
