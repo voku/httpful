@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.0 (2026-12-18)
 
 - breaking change: verify TLS certificates by default (`CURLOPT_SSL_VERIFYPEER` on, `CURLOPT_SSL_VERIFYHOST` 2).
   Before, every request without an explicit `enableStrictSSL()` accepted any certificate, so HTTPS gave no
@@ -19,9 +19,6 @@
 - fix `withProtocolVersion()` ignoring a float version (`1.0` is `"1"` as a string) and `"2.0"` / `"3.0"`
 - fix `CURLOPT_VERBOSE` (`withCurlOption()`) writing no output: `CURLINFO_HEADER_OUT` took it over, so it is off
   while verbose output is on
-
-## 3.3.1 (2026-12-17)
-
 - fix `Client::download()` ignoring its `$timeout` (the configured copy of the immutable request was discarded)
 - fix `Client::sendRequest()` and `ClientMulti::add_request()` dropping the body and protocol version of a PSR-7 request that is not a `Httpful\Request`
 - test: cover these and other contracts against the local test server instead of external hosts, so the Infection MSI gate on PHP 8.5 no longer depends on them

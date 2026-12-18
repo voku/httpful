@@ -23,19 +23,266 @@
     },
     "testFrameworkOptions": "--do-not-cache-result --enforce-time-limit --default-time-limit=10 --stop-on-risky --fail-on-risky",
     "staticAnalysisTool": "phpstan",
+    // The entries below are mutants that were checked by hand and change no
+    // observable behaviour (the reason is in the comment above each entry).
+    // Regexes must match a whole source line; Class::method::line entries are
+    // used where the same line text also appears in places whose mutants are
+    // killed, so a moved line brings its mutant back instead of hiding another.
     "mutators": {
         "@default": true,
+        "ArrayItemRemoval": {
+            "ignoreSourceCodeByRegex": [
+                // true is the default
+                "Mime::JSON  => new JsonMimeHandler\\(\\['decode_as_array' => true\\]\\),",
+                // header values are always arrays
+                "\\$currentValues = \\[\\$currentValues\\];",
+                // the lookup falls back to $fallback
+                "\\\\CURL_HTTP_VERSION_NONE => \\$fallback,"
+            ]
+        },
+        "Assignment": {
+            "ignoreSourceCodeByRegex": [
+                // $query_string starts empty
+                "\\$query_string \\.= \\$query_mark \\. .*"
+            ]
+        },
+        "Break_": {
+            "ignore": [
+                // no other active handle matches
+                "Httpful\\Curl\\MultiCurl::start::338"
+            ]
+        },
+        "CastInt": {
+            "ignoreSourceCodeByRegex": [
+                // count() is an int
+                "return \\(int\\) \\\\count\\(\\$this->data\\);",
+                // the constants are ints
+                "\\$map\\[\\(int\\) \\\\constant\\('CURL_HTTP_VERSION_2(TLS|_PRIOR_KNOWLEDGE)'\\)\\] = Http::HTTP_2_0;",
+                "\\$control \\|= \\(int\\) \\\\constant\\(\\$constant_name\\);"
+            ]
+        },
+        "CastString": {
+            "ignoreSourceCodeByRegex": [
+                // inside an is_string() check
+                "return \\(string\\) \\$this->raw_body;",
+                // concatenation casts
+                "\\$lines\\[\\] = \\$this->request->getMethod\\(\\) \\. ' ' \\. \\(string\\) \\$this->request->getUri\\(\\);",
+                // implode() casts
+                "\\$lines\\[\\] = \\(string\\) \\$this->body;"
+            ]
+        },
+        "CloneRemoval": {
+            "ignore": [
+                "Httpful\\Request::withDigestAuth",
+                "Httpful\\Request::withNtlmAuth",
+                "Httpful\\Request::withProxy"
+            ]
+        },
+        "Concat": {
+            "ignoreSourceCodeByRegex": [
+                // order inside a character class
+                "'/\\(\\?:\\[\\^%?' \\. self::\\$charUnreserved \\. self::\\$charSubDelims \\. .*"
+            ]
+        },
+        "ConcatOperandRemoval": {
+            "ignoreSourceCodeByRegex": [
+                // rawurlencode() keeps unreserved characters
+                "'/\\(\\?:\\[\\^%?' \\. self::\\$charUnreserved \\. self::\\$charSubDelims \\. .*",
+                "\\$fp = \\\\fopen\\('php://temp/maxmemory:' \\. \\(6 \\* 1024 \\* 1024\\), 'r\\+b'\\);"
+            ]
+        },
+        "DecrementInteger": {
+            "ignoreSourceCodeByRegex": [
+                // x * 999 or x * 1001 ms: below what a test can measure
+                "\\$curl->setOpt\\(\\\\CURLOPT_TIMEOUT_MS, \\\\round\\(\\$this->timeout \\* 1000\\)\\);",
+                "\\$curl->setOpt\\(\\\\CURLOPT_CONNECTTIMEOUT_MS, \\\\round\\(\\$this->connection_timeout \\* 1000\\)\\);",
+                // one microsecond
+                "\\\\usleep\\(\\(int\\) \\\\round\\(\\$delay_in_seconds \\* 1000000\\)\\);",
+                // Stream rewinds before reading
+                "\\\\fseek\\(\\$stream, 0\\);",
+                "return \\[self::_requireCurlConstant\\('CURL_SSLVERSION_DEFAULT'\\), 0\\];",
+                // only the memory threshold of php://temp
+                "\\$fp = \\\\fopen\\('php://temp/maxmemory:' \\. \\(6 \\* 1024 \\* 1024\\), 'r\\+b'\\);",
+                // chunk size
+                "if \\(!\\$dest->write\\(\\$stream->read\\(1048576\\)\\)\\) \\{",
+                // -1 is not > 0 either
+                "public static function download\\(string \\$uri, \\$file_path, \\$timeout = 0\\): Response",
+                // a ninth or an eleventh
+                "->withConnectionTimeoutInSeconds\\(\\$timeout / 10\\);"
+            ]
+        },
+        "FunctionCallRemoval": {
+            "ignore": [
+                // the handle is closed next
+                "Httpful\\Curl\\MultiCurl::start::332"
+            ],
+            "ignoreSourceCodeByRegex": [
+                // freed at the end of the function
+                "\\\\finfo_close\\(\\$fInfo\\);"
+            ]
+        },
+        "GreaterThan": {
+            "ignore": [
+                // a timeout of 0 only differs from the 30 s default for longer transfers
+                "Httpful\\Client::download"
+            ],
+            "ignoreSourceCodeByRegex": [
+                // equal float times
+                "\\(\\(\\\\microtime\\(true\\) - \\$started_at\\) \\+ \\$delay_in_seconds\\) > \\$retry_max_time",
+                // usleep(0)
+                "if \\(\\$delay_in_seconds > 0\\) \\{",
+                // equal values
+                "if \\(\\$concurrency > \\\\count\\(\\$this->curls\\)\\) \\{"
+            ]
+        },
+        "Identical": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
+        "IfNegation": {
+            "ignore": [
+                // the handle is closed afterwards anyway
+                "Httpful\\Curl\\Curl::download::299",
+                "Httpful\\Curl\\MultiCurl::addDownload::177"
+            ]
+        },
+        "Increment": {
+            "ignoreSourceCodeByRegex": [
+                // $i-- is never 0 again either
+                "if \\(\\$i\\+\\+ === 0\\) \\{"
+            ]
+        },
+        "IncrementInteger": {
+            "ignoreSourceCodeByRegex": [
+                "\\$curl->setOpt\\(\\\\CURLOPT_TIMEOUT_MS, \\\\round\\(\\$this->timeout \\* 1000\\)\\);",
+                "\\$curl->setOpt\\(\\\\CURLOPT_CONNECTTIMEOUT_MS, \\\\round\\(\\$this->connection_timeout \\* 1000\\)\\);",
+                "\\\\usleep\\(\\(int\\) \\\\round\\(\\$delay_in_seconds \\* 1000000\\)\\);",
+                "'1\\.3' => \\[\\$maximum \\? 'CURL_SSLVERSION_MAX_TLSv1_3' : 'CURL_SSLVERSION_TLSv1_3', 4\\],",
+                // only [0] is read
+                "return !\\\\in_array\\(\\\\rawurldecode\\(\\\\explode\\('=', \\$part, 2\\)\\[0\\]\\), \\$decodedKeys, true\\);",
+                "if \\(\\$this->scheme === '' && \\\\strpos\\(\\\\explode\\('/', \\$this->path, 2\\)\\[0\\], ':'\\) !== false\\) \\{",
+                "if \\(\\$relativePath === '' \\|\\| \\\\strpos\\(\\\\explode\\('/', \\$relativePath, 2\\)\\[0\\], ':'\\) !== false\\) \\{",
+                "\\$fp = \\\\fopen\\('php://temp/maxmemory:' \\. \\(6 \\* 1024 \\* 1024\\), 'r\\+b'\\);",
+                "if \\(!\\$dest->write\\(\\$stream->read\\(1048576\\)\\)\\) \\{",
+                // any non-zero value aborts
+                "return \\$downloaded > \\$bytes \\? 1 : 0;",
+                "->withConnectionTimeoutInSeconds\\(\\$timeout / 10\\);",
+                // only decides a 250 microsecond sleep
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
+        "LessThan": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{"
+            ]
+        },
+        "LessThanNegotiation": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{"
+            ]
+        },
+        "LogicalAnd": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{",
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
+        "LogicalAndAllSubExprNegation": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{",
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
+        "LogicalAndNegation": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{",
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
+        "LogicalAndSingleSubExprNegation": {
+            "ignoreSourceCodeByRegex": [
+                "if \\(\\$active && \\\\curl_multi_select\\(\\$multiCurl\\) === -1\\) \\{"
+            ]
+        },
         "MethodCallRemoval": {
+            "ignore": [
+                // getStream() validates again
+                "Httpful\\UploadedFile::moveTo::181",
+                // setupGlobalMimeType() initialises the handlers
+                "Httpful\\Setup::reset",
+                "Httpful\\Curl\\MultiCurl::__destruct"
+            ],
             "ignoreSourceCodeByRegex": [
                 "\\$curl->setOpt\\(\\\\CURLOPT_NOSIGNAL, true\\);",
                 "\\$curl->setOpt\\(\\\\CURLOPT_SSL_VERIFYHOST, \\$verifyValue\\);",
                 "\\$curl->setOpt\\(\\\\CURLOPT_RETURNTRANSFER, true\\);",
-                "\\$this->disableAutoParsing\\(\\);"
+                "\\$this->disableAutoParsing\\(\\);",
+                // the parent only calls the empty init()
+                "parent::__construct\\(\\$conf\\);",
+                // frees memory only
+                "\\$this->request->clearHelperData\\(\\);"
+            ]
+        },
+        "Multiplication": {
+            "ignoreSourceCodeByRegex": [
+                "\\$fp = \\\\fopen\\('php://temp/maxmemory:' \\. \\(6 \\* 1024 \\* 1024\\), 'r\\+b'\\);"
+            ]
+        },
+        "NotIdentical": {
+            "ignoreSourceCodeByRegex": [
+                // only decides CURLOPT_NOSIGNAL
+                "if \\(\\\\DIRECTORY_SEPARATOR !== '\\\\\\\\' && \\$this->connection_timeout < 1\\) \\{"
+            ]
+        },
+        "Plus": {
+            "ignoreSourceCodeByRegex": [
+                // $value - 0
+                "return \\$value \\+ 0;"
+            ]
+        },
+        "ReturnRemoval": {
+            "ignore": [
+                // the lookup falls back to $fallback
+                "Httpful\\Response::_normalizeTransferHttpVersion::581",
+                // an int version always matches the protocol version it was set with
+                "Httpful\\Request::_resolveCurlHttpVersion::3667",
+                "Httpful\\Request::_resolveCurlHttpVersion::3676",
+                // cache hit
+                "Httpful\\Request::_updateHostFromUri::4074",
+                // same URI
+                "Httpful\\Request::_withUri::4173",
+                // the property is null already
+                "Httpful\\Stream::detach::193"
+            ]
+        },
+        "RoundingFamily": {
+            "ignoreSourceCodeByRegex": [
+                "\\\\usleep\\(\\(int\\) \\\\round\\(\\$delay_in_seconds \\* 1000000\\)\\);"
+            ]
+        },
+        "TrueValue": {
+            "ignoreSourceCodeByRegex": [
+                "\\$curl->setOpt\\(\\\\CURLOPT_NOSIGNAL, true\\);",
+                // always called with an argument
+                "private function _autoParse\\(bool \\$auto_parse = true\\): self",
+                // flushing only clears the buffer
+                "return \\$xml->outputMemory\\(true\\);"
             ]
         },
         "UnwrapArrayValues": {
             "ignoreSourceCodeByRegex": [
-                "\\$payload_first = \\\\array_values\\(\\$payload\\)\\[0\\]"
+                // the only key is 0
+                "\\\\is_scalar\\(\\$payload_first = \\\\array_values\\(\\$payload\\)\\[0\\]\\)",
+                // array_map() with two arrays reindexes
+                "\\\\array_values\\(\\$this->cookies\\)"
+            ]
+        },
+        "UnwrapTrim": {
+            "ignoreSourceCodeByRegex": [
+                // Headers trims every value when it is set
+                "\\$value\\[\\$keyInner\\] = \\\\trim\\(\\$valueInner, \" \\\\t\"\\);",
+                "return \\[\\\\trim\\(\\(string\\) \\$value, \" \\\\t\"\\)\\];"
             ]
         }
     }

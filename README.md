@@ -140,7 +140,8 @@ composer require voku/httpful
 ```
 
 Requires PHP 8.0+.
-Compared with 3.1.0, the only intended breaking change is the PHP 8.0 minimum; the new request and response helpers are additive.
+Compared with 3.x, the only intended breaking change in 4.0 is that TLS certificates are verified by default (see above);
+call `disableStrictSSL()` where the old behaviour is really needed. The PHP 8.0 minimum dates from 3.2.
 
 ## Handlers
 
