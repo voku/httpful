@@ -22,7 +22,7 @@
     "phpStan": {
         "configDir": "."
     },
-    "testFrameworkOptions": "--do-not-cache-result",
+    "testFrameworkOptions": "--do-not-cache-result --enforce-time-limit --default-time-limit=10 --stop-on-risky --fail-on-risky",
     "staticAnalysisTool": "phpstan",
     "mutators": {
         "@default": true,
