@@ -303,11 +303,16 @@ class Request implements \IteratorAggregate, RequestInterface
      * Every with*() method starts with "clone $this": without this, the clone would share the "Headers" object with the
      * original request, and changing the headers of the new request would change the original as well.
      *
+     * The clone also gets its own cURL handle: the options stay set on a handle, so a shared one would send e.g. the login
+     * of one request with the next request, too.
+     *
      * @return void
      */
     public function __clone()
     {
         $this->headers = clone $this->headers;
+        $this->curl = new Curl();
+        $this->curlMulti = null;
     }
 
     /**
@@ -4049,7 +4054,8 @@ class Request implements \IteratorAggregate, RequestInterface
             }
 
             foreach ($this->template as $k => $v) {
-                if ($k[0] !== '_') {
+                // The cURL handles are not shared, see "__clone()".
+                if ($k[0] !== '_' && $k !== 'curl' && $k !== 'curlMulti') {
                     $this->{$k} = $v;
                 }
             }

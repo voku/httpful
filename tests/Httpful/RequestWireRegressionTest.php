@@ -252,4 +252,95 @@ final class RequestWireRegressionTest extends TestCase
 
         static::assertStringContainsString("\r\nContent-Length: 7\r\n", $request->getRawHeaders());
     }
+
+    /**
+     * @return array<string, array{0: \Closure(Request): Request}>
+     */
+    public static function otherRequestProvider(): array
+    {
+        return [
+            'the original request'       => [static function (Request $request): Request {
+                return $request;
+            }],
+            'a copy'                     => [static function (Request $request): Request {
+                return $request->withHeader('X-A', '1');
+            }],
+            'a request from a template'  => [static function (Request $request): Request {
+                return Request::fromTemplate($request);
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testTheLoginOfARequestIsNotSentWithAnotherOne(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl());
+        $before = $other($request);
+
+        $echo = self::echoOf($request->withBasicAuth('foo', 'bar'));
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), $echo['headers']['authorization'] ?? null);
+
+        static::assertArrayNotHasKey('authorization', self::echoOf($before)['headers']);
+        static::assertArrayNotHasKey('authorization', self::echoOf($other($request))['headers']);
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testTheLoginOfARequestIsReplaced(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl())->withBasicAuth('foo', 'bar');
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), self::echoOf($request)['headers']['authorization'] ?? null);
+
+        $echo = self::echoOf($other($request)->withBasicAuth('foo2', 'bar2'));
+        static::assertSame('Basic ' . \base64_encode('foo2:bar2'), $echo['headers']['authorization'] ?? null);
+
+        // the login is still a setting that a copy takes over
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), self::echoOf($other($request))['headers']['authorization'] ?? null);
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testACurlOptionOfARequestIsNotUsedForAnotherOne(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl());
+
+        static::assertSame('a=b', self::echoOf($request->withCurlOption(\CURLOPT_COOKIE, 'a=b'))['headers']['cookie'] ?? null);
+        static::assertArrayNotHasKey('cookie', self::echoOf($other($request))['headers']);
+    }
+
+    public function testACopyCanStopFollowingRedirects(): void
+    {
+        $request = Request::get(self::echoUrl('redirect=1'))->followRedirects();
+        static::assertSame(200, $request->withTimeout(5)->send()->getStatusCode());
+
+        static::assertSame(302, $request->doNotFollowRedirects()->withTimeout(5)->send()->getStatusCode());
+        static::assertSame(200, $request->withTimeout(5)->send()->getStatusCode());
+    }
+
+    public function testEveryRequestHasItsOwnCurlHandles(): void
+    {
+        $request = Request::get(self::echoUrl());
+        $request->initializeMulti();
+        $curl = $request->_curl();
+        $curlMulti = $request->_curlMulti();
+        static::assertNotNull($curl);
+        static::assertNotNull($curlMulti);
+
+        foreach ([clone $request, Request::fromTemplate($request)] as $other) {
+            static::assertNotNull($other->_curl());
+            static::assertNotSame($curl, $other->_curl());
+            static::assertNull($other->_curlMulti());
+
+            $other->close();
+            static::assertFalse($other->hasBeenInitialized());
+            static::assertTrue($request->hasBeenInitialized());
+        }
+
+        static::assertSame($curl, $request->_curl());
+        static::assertSame($curlMulti, $request->_curlMulti());
+    }
 }
