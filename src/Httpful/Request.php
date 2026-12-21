@@ -222,6 +222,11 @@ class Request implements \IteratorAggregate, RequestInterface
     private ?MultiCurl $curlMulti = null;
 
     /**
+     * The cookies of this request and of all its copies, if a cookie file or a cookie jar is used
+     */
+    private ?\CurlShareHandle $curlCookies = null;
+
+    /**
      * @var bool
      */
     private $debug = false;
@@ -304,7 +309,7 @@ class Request implements \IteratorAggregate, RequestInterface
      * original request, and changing the headers of the new request would change the original as well.
      *
      * The clone also gets its own cURL handle: the options stay set on a handle, so a shared one would send e.g. the login
-     * of one request with the next request, too.
+     * of one request with the next request, too. Only the cookies of a cookie file or a cookie jar are shared.
      *
      * @return void
      */
@@ -572,6 +577,10 @@ class Request implements \IteratorAggregate, RequestInterface
 
         if ($this->debug) {
             $curl->setOpt(\CURLOPT_VERBOSE, true);
+        }
+
+        if ($this->curlCookies !== null) {
+            $curl->setOpt(\CURLOPT_SHARE, $this->curlCookies);
         }
 
         // If there are some additional curl opts that the user wants to set, we can tack them in here.
@@ -3748,6 +3757,13 @@ class Request implements \IteratorAggregate, RequestInterface
     private function _withCurlOptionValue(int $curl_opt, $curl_opt_val): self
     {
         $this->additional_curl_opts[$curl_opt] = $curl_opt_val;
+
+        // The copies of this request have their own cURL handle, so without this e.g. the session cookie from the login
+        // would not be sent with the next request.
+        if ($curl_opt === \CURLOPT_COOKIEFILE || $curl_opt === \CURLOPT_COOKIEJAR) {
+            $this->curlCookies = \curl_share_init();
+            \curl_share_setopt($this->curlCookies, \CURLSHOPT_SHARE, \CURL_LOCK_DATA_COOKIE);
+        }
 
         return $this;
     }

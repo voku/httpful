@@ -312,6 +312,55 @@ final class RequestWireRegressionTest extends TestCase
         static::assertArrayNotHasKey('cookie', self::echoOf($other($request))['headers']);
     }
 
+    /**
+     * @return array<string, array{0: \Closure(Request, string): Request}>
+     */
+    public static function cookieOptionProvider(): array
+    {
+        return [
+            'cookie jar'          => [static function (Request $request, string $file): Request {
+                return $request->withCookieJar($file);
+            }],
+            'cookie file'         => [static function (Request $request, string $file): Request {
+                return $request->withCookieFile($file);
+            }],
+            'cookie file and jar' => [static function (Request $request, string $file): Request {
+                return $request->withCookieFile($file)->withCookieJar($file);
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider cookieOptionProvider
+     */
+    public function testTheCookiesAreOnlySharedWithTheCopiesOfARequestWithCookies(\Closure $withCookies): void
+    {
+        $files = [];
+        foreach ([0, 1, 2] as $i) {
+            $files[$i] = (string) \tempnam(\sys_get_temp_dir(), 'httpful-cookies-');
+        }
+
+        try {
+            $request = Request::get(\str_replace('request-echo.php', 'cookie-echo.php', self::echoUrl()));
+            $withCookie = $withCookies($request, $files[0]);
+            $otherUser = $withCookies($request, $files[1]);
+
+            // the response keeps the request and its cURL handle
+            $response = $withCookie->withUriFromString($withCookie->getUri() . '?set_cookie=1')->send();
+            static::assertSame('', (string) $response);
+
+            static::assertSame('minted=yes', (string) $withCookie->send());
+            static::assertSame('minted=yes', (string) $withCookie->withHeader('X-A', '1')->send());
+            static::assertSame('minted=yes', (string) Request::fromTemplate($withCookie)->send());
+
+            static::assertSame('', (string) $request->send());
+            static::assertSame('', (string) $otherUser->send());
+            static::assertSame('', (string) $withCookies($withCookie, $files[2])->send());
+        } finally {
+            \array_map('unlink', $files);
+        }
+    }
+
     public function testACopyCanStopFollowingRedirects(): void
     {
         $request = Request::get(self::echoUrl('redirect=1'))->followRedirects();

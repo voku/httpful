@@ -22,6 +22,11 @@ class Response implements ResponseInterface
     private $raw_body;
 
     /**
+     * @var StreamInterface|null the body, if it is the serialized copy of "$raw_body"
+     */
+    private $serialized_body;
+
+    /**
      * @var Headers
      */
     private $headers;
@@ -141,6 +146,10 @@ class Response implements ResponseInterface
         $bodyParsed = $preserveOriginalBodyStream ? $body : $this->_parse($body);
         $this->body = Stream::createNotNull($bodyParsed);
         $this->raw_body = $bodyParsed;
+
+        if (\is_array($bodyParsed) || $bodyParsed instanceof \Serializable) {
+            $this->serialized_body = $this->body;
+        }
     }
 
     /**
@@ -159,13 +168,9 @@ class Response implements ResponseInterface
         if (
             $this->body->getSize() > 0
             &&
-            !(
-                // Is this the serialized copy of "raw_body" from the constructor? Do not unserialize() the body to find
-                // out: it comes from the remote server, which could create any object with it.
-                (\is_array($this->raw_body) || $this->raw_body instanceof \Serializable)
-                &&
-                (string) $this->body === \serialize($this->raw_body)
-            )
+            // Do not unserialize() the body to find this out: it comes from the remote server, which could create any
+            // object with it.
+            $this->body !== $this->serialized_body
         ) {
             return (string) $this->body;
         }

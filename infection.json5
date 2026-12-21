@@ -244,14 +244,14 @@
         "ReturnRemoval": {
             "ignore": [
                 // the lookup falls back to $fallback
-                "Httpful\\Response::_normalizeTransferHttpVersion::588",
+                "Httpful\\Response::_normalizeTransferHttpVersion::593",
                 // an int version always matches the protocol version it was set with
-                "Httpful\\Request::_resolveCurlHttpVersion::3709",
                 "Httpful\\Request::_resolveCurlHttpVersion::3718",
+                "Httpful\\Request::_resolveCurlHttpVersion::3727",
                 // cache hit
-                "Httpful\\Request::_updateHostFromUri::4116",
+                "Httpful\\Request::_updateHostFromUri::4132",
                 // same URI
-                "Httpful\\Request::_withUri::4215",
+                "Httpful\\Request::_withUri::4231",
                 // the property is null already
                 "Httpful\\Stream::detach::193"
             ]

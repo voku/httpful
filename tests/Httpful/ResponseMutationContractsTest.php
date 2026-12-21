@@ -145,6 +145,24 @@ final class ResponseMutationContractsTest extends TestCase
         static::assertSame('{"body":"hello"}', (string) new Response('hello', self::HEADERS, $request));
     }
 
+    public function testAnObjectFromAParseCallbackCanBeChangedBeforeTheCast(): void
+    {
+        $object = new \ArrayObject(['a' => 1]);
+        $request = Request::get('http://example.com/')->withParseCallback(static function () use ($object): \ArrayObject {
+            return $object;
+        });
+        $response = new Response('hello', self::HEADERS, $request);
+
+        $object['b'] = 2;
+        static::assertSame('{"a":1,"b":2}', (string) $response);
+
+        // can not be serialized
+        $object['c'] = static function (): void {
+        };
+        static::assertSame('{"a":1,"b":2,"c":{}}', (string) $response);
+        static::assertSame('other', (string) $response->withBody(Stream::createNotNull('other')));
+    }
+
     public function testWithAddedHeaderKeepsTheCurrentValue(): void
     {
         $response = new Response('hello', self::HEADERS);
