@@ -162,13 +162,16 @@ final class RequestImmutabilityContractsTest extends TestCase
             ->withCacheControl('public')
             ->withContentCharset('UTF-8');
         $snapshot = clone $request;
+        $curl = $request->_curl();
         $headers = $request->getHeaders();
 
         $new = $with($request);
 
         static::assertInstanceOf(Request::class, $new);
         static::assertNotSame($request, $new);
-        static::assertEquals($snapshot, $request);
+        self::assertEqualsExceptForTheCurlHandle($snapshot, $request);
+        static::assertSame($curl, $request->_curl());
+        static::assertNotSame($curl, $new->_curl());
         // compared as arrays as well, so the check does not depend on how clone copies the Headers object
         static::assertSame($headers, $request->getHeaders());
     }
@@ -177,13 +180,26 @@ final class RequestImmutabilityContractsTest extends TestCase
     {
         $request = Request::get('http://example.com/')->withCacheControl('no-cache');
 
-        static::assertEquals($request, $request->withCacheControl(''));
+        self::assertEqualsExceptForTheCurlHandle($request, $request->withCacheControl(''));
     }
 
     public function testEmptyContentCharsetKeepsTheCurrentValue(): void
     {
         $request = Request::get('http://example.com/')->withContentCharset('ISO-8859-1');
 
-        static::assertEquals($request, $request->withContentCharset(''));
+        self::assertEqualsExceptForTheCurlHandle($request, $request->withContentCharset(''));
+    }
+
+    /**
+     * Every copy of a request has its own cURL handle, everything else must be equal.
+     */
+    public static function assertEqualsExceptForTheCurlHandle(Request $expected, Request $actual): void
+    {
+        $expected = clone $expected;
+        $curl = new \ReflectionProperty(Request::class, 'curl');
+        $curl->setAccessible(true);
+        $curl->setValue($expected, $actual->_curl());
+
+        static::assertEquals($expected, $actual);
     }
 }

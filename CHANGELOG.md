@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- security: every request has its own cURL handle. Before, a request shared the handle with all of its copies (every
+  `with*()` call returns a copy) and with the requests from `Request::fromTemplate()`, and cURL options stay set on a
+  handle: after a request with `withBasicAuth()`, the other requests sent this login too, also to another host. The same
+  applied to `withCurlOption()`, `followRedirects()` and the client certificate.
+  A copy therefore opens a new connection; sending the same request object again still reuses its connection.
+  The copies of a request with `withCookieJar()` or `withCookieFile()` still share their cookies, but these cookies are
+  no longer sent with requests that have no or another cookie jar.
+- security: `(string) $response` no longer calls `unserialize()` on the body, so the remote server can not create
+  objects with it
+- fix `(string) $response` for an empty JSON array or object, or an empty form: `[]` instead of `a:0:{}`
+
 ## 4.0.1 (2026-12-18)
 
 - fix `Request::serializePayloadMode()`, `alwaysSerializePayload()`, `neverSerializePayload()` and

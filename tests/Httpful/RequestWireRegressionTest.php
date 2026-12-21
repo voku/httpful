@@ -252,4 +252,144 @@ final class RequestWireRegressionTest extends TestCase
 
         static::assertStringContainsString("\r\nContent-Length: 7\r\n", $request->getRawHeaders());
     }
+
+    /**
+     * @return array<string, array{0: \Closure(Request): Request}>
+     */
+    public static function otherRequestProvider(): array
+    {
+        return [
+            'the original request'       => [static function (Request $request): Request {
+                return $request;
+            }],
+            'a copy'                     => [static function (Request $request): Request {
+                return $request->withHeader('X-A', '1');
+            }],
+            'a request from a template'  => [static function (Request $request): Request {
+                return Request::fromTemplate($request);
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testTheLoginOfARequestIsNotSentWithAnotherOne(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl());
+        $before = $other($request);
+
+        $echo = self::echoOf($request->withBasicAuth('foo', 'bar'));
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), $echo['headers']['authorization'] ?? null);
+
+        static::assertArrayNotHasKey('authorization', self::echoOf($before)['headers']);
+        static::assertArrayNotHasKey('authorization', self::echoOf($other($request))['headers']);
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testTheLoginOfARequestIsReplaced(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl())->withBasicAuth('foo', 'bar');
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), self::echoOf($request)['headers']['authorization'] ?? null);
+
+        $echo = self::echoOf($other($request)->withBasicAuth('foo2', 'bar2'));
+        static::assertSame('Basic ' . \base64_encode('foo2:bar2'), $echo['headers']['authorization'] ?? null);
+
+        // the login is still a setting that a copy takes over
+        static::assertSame('Basic ' . \base64_encode('foo:bar'), self::echoOf($other($request))['headers']['authorization'] ?? null);
+    }
+
+    /**
+     * @dataProvider otherRequestProvider
+     */
+    public function testACurlOptionOfARequestIsNotUsedForAnotherOne(\Closure $other): void
+    {
+        $request = Request::get(self::echoUrl());
+
+        static::assertSame('a=b', self::echoOf($request->withCurlOption(\CURLOPT_COOKIE, 'a=b'))['headers']['cookie'] ?? null);
+        static::assertArrayNotHasKey('cookie', self::echoOf($other($request))['headers']);
+    }
+
+    /**
+     * @return array<string, array{0: \Closure(Request, string): Request}>
+     */
+    public static function cookieOptionProvider(): array
+    {
+        return [
+            'cookie jar'          => [static function (Request $request, string $file): Request {
+                return $request->withCookieJar($file);
+            }],
+            'cookie file'         => [static function (Request $request, string $file): Request {
+                return $request->withCookieFile($file);
+            }],
+            'cookie file and jar' => [static function (Request $request, string $file): Request {
+                return $request->withCookieFile($file)->withCookieJar($file);
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider cookieOptionProvider
+     */
+    public function testTheCookiesAreOnlySharedWithTheCopiesOfARequestWithCookies(\Closure $withCookies): void
+    {
+        $files = [];
+        foreach ([0, 1, 2] as $i) {
+            $files[$i] = (string) \tempnam(\sys_get_temp_dir(), 'httpful-cookies-');
+        }
+
+        try {
+            $request = Request::get(\str_replace('request-echo.php', 'cookie-echo.php', self::echoUrl()));
+            $withCookie = $withCookies($request, $files[0]);
+            $otherUser = $withCookies($request, $files[1]);
+
+            // the response keeps the request and its cURL handle
+            $response = $withCookie->withUriFromString($withCookie->getUri() . '?set_cookie=1')->send();
+            static::assertSame('', (string) $response);
+
+            static::assertSame('minted=yes', (string) $withCookie->send());
+            static::assertSame('minted=yes', (string) $withCookie->withHeader('X-A', '1')->send());
+            static::assertSame('minted=yes', (string) Request::fromTemplate($withCookie)->send());
+
+            static::assertSame('', (string) $request->send());
+            static::assertSame('', (string) $otherUser->send());
+            static::assertSame('', (string) $withCookies($withCookie, $files[2])->send());
+        } finally {
+            \array_map('unlink', $files);
+        }
+    }
+
+    public function testACopyCanStopFollowingRedirects(): void
+    {
+        $request = Request::get(self::echoUrl('redirect=1'))->followRedirects();
+        static::assertSame(200, $request->withTimeout(5)->send()->getStatusCode());
+
+        static::assertSame(302, $request->doNotFollowRedirects()->withTimeout(5)->send()->getStatusCode());
+        static::assertSame(200, $request->withTimeout(5)->send()->getStatusCode());
+    }
+
+    public function testEveryRequestHasItsOwnCurlHandles(): void
+    {
+        $request = Request::get(self::echoUrl());
+        $request->initializeMulti();
+        $curl = $request->_curl();
+        $curlMulti = $request->_curlMulti();
+        static::assertNotNull($curl);
+        static::assertNotNull($curlMulti);
+
+        foreach ([clone $request, Request::fromTemplate($request)] as $other) {
+            static::assertNotNull($other->_curl());
+            static::assertNotSame($curl, $other->_curl());
+            static::assertNull($other->_curlMulti());
+
+            $other->close();
+            static::assertFalse($other->hasBeenInitialized());
+            static::assertTrue($request->hasBeenInitialized());
+        }
+
+        static::assertSame($curl, $request->_curl());
+        static::assertSame($curlMulti, $request->_curlMulti());
+    }
 }

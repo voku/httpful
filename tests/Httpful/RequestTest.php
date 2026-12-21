@@ -200,7 +200,7 @@ final class RequestTest extends TestCase
     {
         $r1 = (new Request('GET'))->withUriFromString('http://foo.com');
         $r2 = $r1->withUri($r1->getUri());
-        static::assertEquals($r1, $r2);
+        RequestImmutabilityContractsTest::assertEqualsExceptForTheCurlHandle($r1, $r2);
     }
 
     public function testSupportNumericHeaders()
@@ -275,7 +275,7 @@ final class RequestTest extends TestCase
         $r3 = (new Request('GET'))->withUriFromString('/');
         $u3 = $r3->getUri();
         $r4 = $r3->withUri($u3);
-        static::assertEquals($r3, $r4);
+        RequestImmutabilityContractsTest::assertEqualsExceptForTheCurlHandle($r3, $r4);
         static::assertNotSame($r3, $r4);
 
         $u4 = new Uri('/');

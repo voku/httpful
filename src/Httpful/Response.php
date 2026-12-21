@@ -8,7 +8,6 @@ use Httpful\Exception\ResponseException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
-use voku\helper\UTF8;
 
 class Response implements ResponseInterface
 {
@@ -21,6 +20,11 @@ class Response implements ResponseInterface
      * @var mixed|null
      */
     private $raw_body;
+
+    /**
+     * @var StreamInterface|null the body, if it is the serialized copy of "$raw_body"
+     */
+    private $serialized_body;
 
     /**
      * @var Headers
@@ -142,6 +146,10 @@ class Response implements ResponseInterface
         $bodyParsed = $preserveOriginalBodyStream ? $body : $this->_parse($body);
         $this->body = Stream::createNotNull($bodyParsed);
         $this->raw_body = $bodyParsed;
+
+        if (\is_array($bodyParsed) || $bodyParsed instanceof \Serializable) {
+            $this->serialized_body = $this->body;
+        }
     }
 
     /**
@@ -160,11 +168,9 @@ class Response implements ResponseInterface
         if (
             $this->body->getSize() > 0
             &&
-            !(
-                $this->raw_body
-                &&
-                UTF8::is_serialized((string) $this->body)
-            )
+            // Do not unserialize() the body to find this out: it comes from the remote server, which could create any
+            // object with it.
+            $this->body !== $this->serialized_body
         ) {
             return (string) $this->body;
         }
