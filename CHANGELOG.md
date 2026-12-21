@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- security: `(string) $response` no longer calls `unserialize()` on the body, so the remote server can not create
+  objects with it
+- fix `(string) $response` for an empty JSON array or object, or an empty form: `[]` instead of `a:0:{}`
+
 ## 4.0.1 (2026-12-18)
 
 - fix `Request::serializePayloadMode()`, `alwaysSerializePayload()`, `neverSerializePayload()` and

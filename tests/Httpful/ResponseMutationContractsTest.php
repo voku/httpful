@@ -66,6 +66,85 @@ final class ResponseMutationContractsTest extends TestCase
         static::assertSame('', (string) new Response());
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function serializedBodyProvider(): array
+    {
+        return [
+            'object'                              => ['O:11:"FooNotFound":0:{}'],
+            'object in an array'                  => ['a:1:{i:0;O:11:"FooNotFound":0:{}}'],
+            'object that can not be unserialized' => ['O:7:"Closure":0:{}'],
+            'array'                               => ['a:1:{i:0;i:1;}'],
+            'false'                               => ['b:0;'],
+        ];
+    }
+
+    /**
+     * @dataProvider serializedBodyProvider
+     */
+    public function testCastingToAStringDoesNotUnserializeTheBody(string $body): void
+    {
+        $classes = [];
+        $autoload = static function (string $class) use (&$classes): void {
+            $classes[] = $class;
+        };
+        \spl_autoload_register($autoload, true, true);
+
+        try {
+            foreach (['text/plain', 'application/foo'] as $type) {
+                $headers = "HTTP/1.1 200 OK\r\nContent-Type: " . $type . "\r\n";
+
+                static::assertSame($body, (string) new Response($body, $headers));
+            }
+
+            $json = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n";
+            $request = Request::get('http://example.com/')->expectsJson();
+            static::assertSame($body, (string) new Response((string) \json_encode($body), $json, $request));
+        } finally {
+            \spl_autoload_unregister($autoload);
+        }
+
+        static::assertNotContains('FooNotFound', $classes);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function jsonBodyProvider(): array
+    {
+        return [
+            'object'      => ['{"a":1,"b":{"c":[1.5,null,true]}}'],
+            'list'        => ['[1,2]'],
+            'empty array' => ['[]'],
+        ];
+    }
+
+    /**
+     * @dataProvider jsonBodyProvider
+     */
+    public function testAParsedJsonBodyIsCastToJson(string $json): void
+    {
+        $response = new Response(
+            $json,
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
+            Request::get('http://example.com/')->expectsJson()
+        );
+
+        static::assertIsArray($response->getRawBody());
+        static::assertSame($json, (string) $response);
+        static::assertSame('other', (string) $response->withBody(Stream::createNotNull('other')));
+    }
+
+    public function testASerializableObjectFromAParseCallbackIsCastToJson(): void
+    {
+        $request = Request::get('http://example.com/')->withParseCallback(static function ($body): \ArrayObject {
+            return new \ArrayObject(['body' => (string) $body]);
+        });
+
+        static::assertSame('{"body":"hello"}', (string) new Response('hello', self::HEADERS, $request));
+    }
+
     public function testWithAddedHeaderKeepsTheCurrentValue(): void
     {
         $response = new Response('hello', self::HEADERS);

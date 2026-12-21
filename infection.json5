@@ -244,7 +244,7 @@
         "ReturnRemoval": {
             "ignore": [
                 // the lookup falls back to $fallback
-                "Httpful\\Response::_normalizeTransferHttpVersion::587",
+                "Httpful\\Response::_normalizeTransferHttpVersion::588",
                 // an int version always matches the protocol version it was set with
                 "Httpful\\Request::_resolveCurlHttpVersion::3702",
                 "Httpful\\Request::_resolveCurlHttpVersion::3711",

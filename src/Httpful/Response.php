@@ -8,7 +8,6 @@ use Httpful\Exception\ResponseException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
-use voku\helper\UTF8;
 
 class Response implements ResponseInterface
 {
@@ -161,9 +160,11 @@ class Response implements ResponseInterface
             $this->body->getSize() > 0
             &&
             !(
-                $this->raw_body
+                // Is this the serialized copy of "raw_body" from the constructor? Do not unserialize() the body to find
+                // out: it comes from the remote server, which could create any object with it.
+                (\is_array($this->raw_body) || $this->raw_body instanceof \Serializable)
                 &&
-                UTF8::is_serialized((string) $this->body)
+                (string) $this->body === \serialize($this->raw_body)
             )
         ) {
             return (string) $this->body;
