@@ -128,6 +128,11 @@ final class RedirectToOtherHostTest extends TestCase
         static::assertSame(1, $metaData['redirect_count']);
         static::assertStringContainsString('Accept-Language: de', $metaData['request_header']);
         static::assertStringNotContainsString('secret', $metaData['request_header']);
+
+        $this->expectException(NetworkErrorException::class);
+        $this->expectExceptionMessage('The redirect to another host was not followed');
+
+        self::post(self::redirect('http:/user:password@other.test/', 307))->send();
     }
 
     /**
@@ -223,6 +228,20 @@ final class RedirectToOtherHostTest extends TestCase
         }, "HTTP/1.0 302 Found\r\nLocation: " . self::FIRST . "\r\nContent-Length: 0\r\n\r\n");
     }
 
+    public function testHttpsOnThePortOfHttpIsAnotherPort(): void
+    {
+        LocalSelfSignedTlsServer::withServer(static function (string $url): void {
+            $request = self::prepare(Request::get('https://first.test:80/response'))
+                ->withConnectTo('::127.0.0.1:' . \parse_url($url, \PHP_URL_PORT))
+                ->disableStrictSSL();
+
+            $sent = $request->send()->getMetaData()['request_header'];
+
+            static::assertStringStartsWith('GET /other HTTP/', $sent);
+            static::assertStringNotContainsString('secret', $sent);
+        }, "HTTP/1.0 302 Found\r\nLocation: https://first.test/other\r\nContent-Length: 0\r\n\r\n");
+    }
+
     public function testTheLocationHeaderCanBeWrittenInAnotherWay(): void
     {
         LocalSelfSignedTlsServer::withServer(static function (string $url): void {
@@ -251,11 +270,12 @@ final class RedirectToOtherHostTest extends TestCase
     public function testAnotherHostGetsNoBody(int $code): void
     {
         try {
-            self::post(self::redirect(self::OTHER, $code))->send();
+            self::post(self::redirect('http://user:password@other.test:8080/path?token=1', $code))->send();
             static::fail('The redirect should not have been followed.');
         } catch (NetworkErrorException $exception) {
             static::assertSame(\CURLE_TOO_MANY_REDIRECTS, $exception->getCurlErrorNumber());
-            static::assertStringContainsString('The redirect to "' . self::OTHER . '" was not followed', $exception->getMessage());
+            // no login, path or query: the message can end in a log
+            static::assertStringContainsString('The redirect to http://other.test:8080 was not followed', $exception->getMessage());
         }
     }
 
@@ -335,15 +355,97 @@ final class RedirectToOtherHostTest extends TestCase
         $request->withCurlOption(\CURLOPT_POSTREDIR, $option)->send();
     }
 
-    public function testABodyFromACurlOptionIsNotSentToAnotherHost(): void
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function bodyFromACurlOptionProvider(): array
+    {
+        return ['a form' => ['a=secret'], 'only a zero' => ['0']];
+    }
+
+    /**
+     * @dataProvider bodyFromACurlOptionProvider
+     */
+    public function testABodyFromACurlOptionIsNotSentToAnotherHost(string $body): void
     {
         $this->expectException(NetworkErrorException::class);
         $this->expectExceptionMessage('was not followed');
 
         self::prepare(Request::post(self::redirect(self::OTHER, 307)))
-            ->withHeader('Content-Length', '8')
-            ->withCurlOption(\CURLOPT_POSTFIELDS, 'a=secret')
+            ->withHeader('Content-Length', (string) \strlen($body))
+            ->withCurlOption(\CURLOPT_POSTFIELDS, $body)
             ->send();
+    }
+
+    public function testAnEmptyBodyFromACurlOptionIsNoBody(): void
+    {
+        foreach (['', []] as $body) {
+            $request = self::prepare(Request::post(self::redirect(self::OTHER, 307)))->withCurlOption(\CURLOPT_POSTFIELDS, $body);
+
+            self::assertNoSecrets(self::echoOf($request->send()));
+        }
+    }
+
+    public function testADownloadWithAnUploadOptionIsFollowed(): void
+    {
+        $file = (string) \tempnam(\sys_get_temp_dir(), 'httpful-redirect-');
+
+        try {
+            self::prepare(Request::download(self::redirect(self::OTHER), $file))
+                ->withCurlOption(\CURLOPT_UPLOAD, true)
+                ->withCurlOption(\CURLOPT_POSTFIELDS, 'a=b')
+                ->send();
+
+            $echo = \json_decode((string) \file_get_contents($file), true);
+        } finally {
+            \unlink($file);
+        }
+
+        static::assertSame('GET', $echo['method']);
+        static::assertSame('other.test', $echo['headers']['host']);
+        self::assertNoSecrets($echo);
+    }
+
+    /**
+     * Both options replace the header callback which checks the redirects.
+     */
+    public function testAnOwnHeaderCallbackDoesNotSwitchTheCheckOff(): void
+    {
+        $lines = '';
+        $callback = static function ($curl, string $header) use (&$lines): int {
+            $lines .= $header;
+
+            return \strlen($header);
+        };
+        $file = \fopen('php://temp', 'w+b');
+        static::assertIsResource($file);
+
+        foreach ([\CURLOPT_HEADERFUNCTION => $callback, \CURLOPT_WRITEHEADER => $file] as $option => $value) {
+            $request = self::prepare(Request::get(self::redirect(self::OTHER)))->withCurlOption($option, $value);
+            self::assertNoSecrets(self::echoOf($request->send()));
+
+            try {
+                self::post(self::redirect(self::OTHER, 307))->withCurlOption($option, $value)->send();
+                static::fail('The redirect should not have been followed.');
+            } catch (NetworkErrorException $exception) {
+                static::assertStringContainsString('was not followed', $exception->getMessage());
+            }
+        }
+
+        \rewind($file);
+        foreach ([$lines, (string) \stream_get_contents($file)] as $headers) {
+            static::assertStringStartsWith("HTTP/1.1 302 Found\r\n", $headers);
+            static::assertStringContainsString("\r\nHTTP/1.1 200 OK\r\n", $headers);
+            static::assertStringContainsString("\r\nLocation: " . self::OTHER . "\r\n", $headers);
+            static::assertStringEndsWith("\r\n\r\n", $headers);
+        }
+    }
+
+    public function testACallbackOfNullIsNoCallback(): void
+    {
+        $request = self::prepare(Request::get(self::redirect(self::OTHER)))->withCurlOption(\CURLOPT_HEADERFUNCTION, null);
+
+        self::assertNoSecrets(self::echoOf($request->send()));
     }
 
     /**

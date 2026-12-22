@@ -112,7 +112,7 @@ final class RedirectGuard
                 ($nextScheme === $currentScheme && $nextPort === $currentPort)
                 ||
                 // the usual redirect from http to https
-                ($currentPort === 80 && $nextScheme === 'https' && $nextPort === 443)
+                ($currentScheme === 'http' && $currentPort === 80 && $nextScheme === 'https' && $nextPort === 443)
             ) {
                 return;
             }
@@ -123,9 +123,36 @@ final class RedirectGuard
         \curl_setopt($curl, \CURLOPT_HTTPHEADER, (array) \preg_grep(self::HEADERS_FOR_OTHER_HOSTS, $this->headers));
 
         if ($this->sendsBody) {
-            $this->blockedLocation = $location;
+            // INFO: the message can end in a log, so it contains no login, path or query
+            $this->blockedLocation = \preg_match('~^((?:https?:)?//)(?:[^/?#]*@)?+((?:[\w.-]++|\[[0-9a-f:.]++\])(?::\d++)?)(?=[/?#]|$)~i', $location, $target) === 1 ? $target[1] . $target[2] : 'another host';
             \curl_setopt($curl, \CURLOPT_MAXREDIRS, 0);
         }
+    }
+
+    /**
+     * CURLOPT_HEADERFUNCTION and CURLOPT_WRITEHEADER replace the header callback of this library, so the check has to be
+     * a part of the new callback.
+     *
+     * @param callable|resource|null $target the value of the cURL option
+     *
+     * @return \Closure
+     */
+    public function createHeaderFunction($target): \Closure
+    {
+        return function (\CurlHandle $curl, string $header) use ($target): int {
+            $this->onHeader($curl, $header);
+
+            if ($target === null) {
+                return \strlen($header);
+            }
+
+            if (\is_resource($target)) {
+                return (int) \fwrite($target, $header);
+            }
+
+            /** @var callable $target */
+            return (int) $target($curl, $header);
+        };
     }
 
     /**
@@ -137,7 +164,7 @@ final class RedirectGuard
      */
     public function finish(\CurlHandle $curl): string
     {
-        $error = $this->blockedLocation === '' ? '' : 'The redirect to "' . $this->blockedLocation . '" was not followed, because the body of the request would be sent to another host (CURLOPT_UNRESTRICTED_AUTH allows it)';
+        $error = $this->blockedLocation === '' ? '' : 'The redirect to ' . $this->blockedLocation . ' was not followed, because the body of the request would be sent to another host (CURLOPT_UNRESTRICTED_AUTH allows it)';
 
         if ($this->isOtherHost) {
             \curl_setopt($curl, \CURLOPT_HTTPHEADER, $this->headers);

@@ -584,19 +584,16 @@ class Request implements \IteratorAggregate, RequestInterface
             $curl->setOpt(\CURLOPT_SHARE, $this->curlCookies);
         }
 
-        // If there are some additional curl opts that the user wants to set, we can tack them in here.
-        foreach ($this->additional_curl_opts as $curlOpt => $curlVal) {
-            $curl->setOpt($curlOpt, $curlVal);
-        }
-
         $redirectGuard = null;
         if (empty($this->additional_curl_opts[\CURLOPT_UNRESTRICTED_AUTH])) {
-            $uploads = !empty($this->additional_curl_opts[\CURLOPT_UPLOAD]) || !empty($this->additional_curl_opts[\CURLOPT_PUT]);
-            $keepsBody = (int) ($this->additional_curl_opts[\CURLOPT_POSTREDIR] ?? 0);
+            // A download is sent as GET (see below), so these options have no effect on it.
+            $bodyOptions = $this->file_path_for_download ? [] : $this->additional_curl_opts;
+            $uploads = !empty($bodyOptions[\CURLOPT_UPLOAD]) || !empty($bodyOptions[\CURLOPT_PUT]);
+            $keepsBody = (int) ($bodyOptions[\CURLOPT_POSTREDIR] ?? 0);
 
             $redirectGuard = new RedirectGuard(
                 $this->additional_curl_opts[\CURLOPT_HTTPHEADER] ?? $headers,
-                $sendsBody || $uploads || !empty($this->additional_curl_opts[\CURLOPT_POSTFIELDS]),
+                $sendsBody || $uploads || !\in_array($bodyOptions[\CURLOPT_POSTFIELDS] ?? '', ['', false, []], true),
                 // cURL changes a POST to a GET, but not an upload
                 \array_keys(\array_filter([
                     301 => !$uploads && !($keepsBody & \CURL_REDIR_POST_301),
@@ -607,6 +604,16 @@ class Request implements \IteratorAggregate, RequestInterface
             );
         }
         $curl->setRedirectGuard($redirectGuard);
+
+        // If there are some additional curl opts that the user wants to set, we can tack them in here.
+        foreach ($this->additional_curl_opts as $curlOpt => $curlVal) {
+            if ($redirectGuard !== null && ($curlOpt === \CURLOPT_HEADERFUNCTION || $curlOpt === \CURLOPT_WRITEHEADER)) {
+                $curlOpt = \CURLOPT_HEADERFUNCTION;
+                $curlVal = $redirectGuard->createHeaderFunction($curlVal);
+            }
+
+            $curl->setOpt($curlOpt, $curlVal);
+        }
 
         $this->_configureRetryBehavior();
         $curl->setOpt(\CURLOPT_HTTP_VERSION, $this->_resolveCurlHttpVersion());
