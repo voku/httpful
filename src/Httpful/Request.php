@@ -545,6 +545,11 @@ class Request implements \IteratorAggregate, RequestInterface
         // DEBUG
         //var_dump($this->_headers->toArray(), $this->_raw_headers);
 
+        // cURL sends the same "Host" header itself. If it is set here, cURL 8.18 also uses this host for the cookies after a
+        // redirect, so another host would get the cookies of this one.
+        $host = ($url['host'] ?? '') . (isset($url['port']) ? ':' . $url['port'] : '');
+        $headers = \array_values(\array_diff($headers, ['Host: ' . $host]));
+
         if ($sendsBody) {
             // cURL sets the Content-Length of the body itself. The raw headers show it, but a header set here would also
             // be sent on the GET without a body that follows a 302 redirect, and the server would wait for that body.

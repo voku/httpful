@@ -12,6 +12,8 @@
 - security: a redirect to another host (also to another port, or from https to http) no longer gets your own headers,
   e.g. `X-Api-Key`: only headers like `Accept*`, `Content-*` and `User-Agent` are sent on. cURL already did this for
   `Authorization` and `Cookie`. The redirect from http to https on the same host still gets the other headers.
+  The same applies to `withCurlOption()` with `CURLOPT_COOKIE` and `CURLOPT_REFERER`, and with cURL 8.18 to the cookies
+  from `withCookieFile()` and `withCookieJar()`: another host got the cookies of the first host.
   The body is no longer sent to another host either: a redirect which needs it (e.g. 307 or 308) is not followed and
   ends in a `NetworkErrorException`; 301, 302 and 303 are followed without the body, as before.
   If you trust all of these hosts, `withCurlOption(CURLOPT_UNRESTRICTED_AUTH, true)` sends everything to them, also the

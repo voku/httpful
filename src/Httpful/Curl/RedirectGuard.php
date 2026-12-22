@@ -120,7 +120,11 @@ final class RedirectGuard
 
         // INFO: this also applies to the following redirects, even if they lead back to the first host
         $this->isOtherHost = true;
-        \curl_setopt($curl, \CURLOPT_HTTPHEADER, (array) \preg_grep(self::HEADERS_FOR_OTHER_HOSTS, $this->headers));
+        $headers = (array) \preg_grep(self::HEADERS_FOR_OTHER_HOSTS, $this->headers);
+        // Without a value, cURL does not send CURLOPT_COOKIE and CURLOPT_REFERER. The cookies from a cookie file are not
+        // affected, cURL knows their host.
+        \array_push($headers, 'Cookie:', 'Referer:');
+        \curl_setopt($curl, \CURLOPT_HTTPHEADER, $headers);
 
         if ($this->sendsBody) {
             // INFO: the message can end in a log, so it contains no login, path or query

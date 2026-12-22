@@ -246,12 +246,12 @@
                 // the lookup falls back to $fallback
                 "Httpful\\Response::_normalizeTransferHttpVersion::593",
                 // an int version always matches the protocol version it was set with
-                "Httpful\\Request::_resolveCurlHttpVersion::3761",
-                "Httpful\\Request::_resolveCurlHttpVersion::3770",
+                "Httpful\\Request::_resolveCurlHttpVersion::3766",
+                "Httpful\\Request::_resolveCurlHttpVersion::3775",
                 // cache hit
-                "Httpful\\Request::_updateHostFromUri::4175",
+                "Httpful\\Request::_updateHostFromUri::4180",
                 // same URI
-                "Httpful\\Request::_withUri::4274",
+                "Httpful\\Request::_withUri::4279",
                 // the property is null already
                 "Httpful\\Stream::detach::193"
             ]

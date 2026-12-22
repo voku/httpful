@@ -135,6 +135,47 @@ final class RedirectToOtherHostTest extends TestCase
         self::post(self::redirect('http:/user:password@other.test/', 307))->send();
     }
 
+    public function testOtherCurlOptionsWithSecretsAreNotSentToAnotherHost(): void
+    {
+        $request = self::prepare(Request::get(self::redirect(self::OTHER)))
+            ->withoutHeader('Cookie')
+            ->withCurlOption(\CURLOPT_COOKIE, 'id=secret')
+            ->withCurlOption(\CURLOPT_REFERER, 'http://first.test/?token=secret');
+        $headers = self::echoOf($request->send())['headers'];
+
+        self::assertNoSecrets(['headers' => $headers, 'body' => '']);
+        static::assertArrayNotHasKey('cookie', $headers);
+        static::assertArrayNotHasKey('referer', $headers);
+    }
+
+    public function testEveryHostGetsItsOwnCookiesFromACookieFile(): void
+    {
+        $file = (string) \tempnam(\sys_get_temp_dir(), 'httpful-cookies-');
+        \file_put_contents($file, "first.test\tFALSE\t/\tFALSE\t0\tid\tfirst\nother.test\tFALSE\t/\tFALSE\t0\tid\tother\n");
+
+        try {
+            foreach ([self::OTHER => 'id=other', self::FIRST => 'id=first'] as $location => $cookie) {
+                $request = self::prepare(Request::get(self::redirect($location)))->withoutHeader('Cookie')->withCookieFile($file);
+                $headers = self::echoOf($request->send())['headers'];
+
+                static::assertSame(\parse_url($location, \PHP_URL_HOST), $headers['host']);
+                static::assertSame($cookie, $headers['cookie'] ?? null);
+            }
+        } finally {
+            \unlink($file);
+        }
+    }
+
+    public function testAnOwnHostHeaderIsStillSent(): void
+    {
+        $request = self::prepare(Request::get(self::redirect('http://first.test:8080/request-echo.php')));
+
+        static::assertSame('first.test:8080', self::echoOf($request->send())['headers']['host']);
+        static::assertSame('own.test', self::echoOf(self::prepare(Request::get(self::FIRST))->withHeader('Host', 'own.test')->send())['headers']['host']);
+        static::assertSame('first.test:81', self::echoOf(self::prepare(Request::get('http://first.test:81/request-echo.php'))->send())['headers']['host']);
+        static::assertSame('first.test', self::echoOf(self::prepare(Request::get('http://FIRST.test:80/request-echo.php'))->send())['headers']['host']);
+    }
+
     /**
      * @return array<string, array{0: string}>
      */
