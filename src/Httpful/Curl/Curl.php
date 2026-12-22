@@ -158,6 +158,20 @@ final class Curl
     private $headerCallbackData;
 
     /**
+     * The size of the file before a resumed download.
+     *
+     * @var int<0, max>
+     */
+    private $downloadStart = 0;
+
+    /**
+     * The limit and the already received body, see "setMaxResponseSize()".
+     *
+     * @var \stdClass|null
+     */
+    private $limitedBody;
+
+    /**
      * @param string $base_url
      */
     public function __construct($base_url = '')
@@ -193,6 +207,14 @@ final class Curl
                 ++$this->retries;
                 if ($this->remainingRetries) {
                     --$this->remainingRetries;
+                }
+
+                // A download must not start with the body of the failed response.
+                if (\is_resource($this->fileHandle)) {
+                    // cURL has an own buffer for the file
+                    \fflush($this->fileHandle);
+                    \ftruncate($this->fileHandle, $this->downloadStart);
+                    \fseek($this->fileHandle, $this->downloadStart);
                 }
             }
         }
@@ -264,6 +286,8 @@ final class Curl
      */
     public function download($filename_or_callable)
     {
+        $this->downloadStart = 0;
+
         // Use tmpfile() or php://temp to avoid "Too many open files" error.
         if (\is_callable($filename_or_callable)) {
             $this->downloadCompleteCallback = $filename_or_callable;
@@ -285,8 +309,8 @@ final class Curl
                 &&
                 $file_size = \filesize($download_filename)
             ) {
-                $first_byte_position = $file_size;
-                $range = $first_byte_position . '-';
+                $this->downloadStart = $file_size;
+                $range = $file_size . '-';
                 $this->setRange($range);
                 $this->fileHandle = \fopen($download_filename, 'ab');
             } else {
@@ -344,6 +368,18 @@ final class Curl
         } else {
             $this->rawResponse = \curl_multi_getcontent($ch);
             $this->curlErrorMessage = \curl_error($ch);
+        }
+
+        if ($this->limitedBody !== null) {
+            if ($this->limitedBody->size > $this->limitedBody->max) {
+                $this->curlErrorCode = \CURLE_FILESIZE_EXCEEDED;
+                $this->curlErrorMessage = 'The response body is larger than ' . $this->limitedBody->max . ' bytes.';
+            } elseif ($this->curlErrorCode === 0 && $this->fileHandle === null) {
+                $this->rawResponse = $this->limitedBody->content;
+            }
+
+            $this->limitedBody->size = 0;
+            $this->limitedBody->content = '';
         }
 
         $this->curlError = $this->curlErrorCode !== 0;
@@ -683,6 +719,7 @@ final class Curl
             $this->curl = \curl_init();
         }
 
+        $this->limitedBody = null;
         $this->initialize('');
     }
 
@@ -840,6 +877,46 @@ final class Curl
         $this->progress($callback);
 
         return $this;
+    }
+
+    /**
+     * Abort the transfer if the body has more bytes. The decoded bytes are counted: with gzip, a small response can become
+     * about 1000 times larger, and "setMaxFilesize()" only knows the bytes from the network.
+     *
+     * INFO: this replaces CURLOPT_FILE, so call it after "download()".
+     *
+     * @param int $bytes
+     *
+     * @return void
+     *
+     * @internal
+     */
+    public function setMaxResponseSize(int $bytes)
+    {
+        $body = new \stdClass();
+        $body->max = $bytes;
+        $body->size = 0;
+        $body->content = '';
+        $this->limitedBody = $body;
+
+        $file = \is_resource($this->fileHandle) ? $this->fileHandle : null;
+        $this->setOpt(\CURLOPT_WRITEFUNCTION, static function ($ch, string $data) use ($body, $file): int {
+            $length = \strlen($data);
+            $body->size += $length;
+
+            if ($body->size > $body->max) {
+                // any other value than the length aborts the transfer
+                return -1;
+            }
+
+            if ($file !== null) {
+                return (int) \fwrite($file, $data);
+            }
+
+            $body->content .= $data;
+
+            return $length;
+        });
     }
 
     /**
@@ -1193,7 +1270,8 @@ final class Curl
     private function createHeaderCallback($header_callback_data)
     {
         return static function ($ch, $header) use ($header_callback_data) {
-            if (\preg_match('/^Set-Cookie:\s*([^=]+)=([^;]+)/mi', $header, $cookie) === 1) {
+            // INFO: "\s*+", because many spaces before "=;" are very slow otherwise
+            if (\preg_match('/^Set-Cookie:\s*+([^=]+)=([^;]+)/mi', $header, $cookie) === 1) {
                 $header_callback_data->responseCookies[$cookie[1]] = \trim($cookie[2], " \n\r\t\0\x0B");
             }
             $header_callback_data->rawResponseHeaders .= $header;
@@ -1260,6 +1338,11 @@ final class Curl
         // responses as the return value of curl_exec(). Without this,
         // curl_exec() will revert to returning boolean values.
         $this->setOpt(\CURLOPT_RETURNTRANSFER, true);
+
+        // The next request must not skip the start of its response.
+        if ($this->downloadStart > 0) {
+            $this->setOpt(\CURLOPT_RANGE, null);
+        }
     }
 
     /**

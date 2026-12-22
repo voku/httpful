@@ -278,6 +278,11 @@ class Request implements \IteratorAggregate, RequestInterface
     private $file_path_for_download;
 
     /**
+     * @var int|null
+     */
+    private $max_response_size;
+
+    /**
      * The Client::get, Client::post, ... syntax is preferred as it is more readable.
      *
      * @param string|null  $method   Http Method
@@ -623,12 +628,7 @@ class Request implements \IteratorAggregate, RequestInterface
         $this->_configureRetryBehavior();
         $curl->setOpt(\CURLOPT_HTTP_VERSION, $this->_resolveCurlHttpVersion());
 
-        if ($this->file_path_for_download) {
-            $curl->download($this->file_path_for_download);
-            $curl->setOpt(\CURLOPT_CUSTOMREQUEST, 'GET');
-            $curl->setOpt(\CURLOPT_HTTPGET, true);
-            $this->disableAutoParsing();
-        }
+        $this->_prepareResponseBody($curl);
 
         return $this;
     }
@@ -2185,20 +2185,23 @@ class Request implements \IteratorAggregate, RequestInterface
         ) {
             // Possibly a gzip issue makes curl unhappy.
             if (
-                \in_array($this->curl->errorCode, [\CURLE_WRITE_ERROR, \CURLE_BAD_CONTENT_ENCODING], true)
+                \in_array($curl->errorCode, [\CURLE_WRITE_ERROR, \CURLE_BAD_CONTENT_ENCODING], true)
             ) {
                 // Docs say 'identity,' but 'none' seems to work (sometimes?).
-                $this->curl->setOpt(\CURLOPT_ENCODING, 'none');
+                $curl->setOpt(\CURLOPT_ENCODING, 'none');
+                // cURL has closed the file of a download, and with it the limit is gone
+                $this->_prepareResponseBody($curl);
 
-                $result = $this->curl->exec();
+                $result = $curl->exec();
 
                 if ($result === false) {
                     if (
-                        \in_array($this->curl->errorCode, [\CURLE_WRITE_ERROR, \CURLE_BAD_CONTENT_ENCODING], true)
+                        \in_array($curl->errorCode, [\CURLE_WRITE_ERROR, \CURLE_BAD_CONTENT_ENCODING], true)
                     ) {
-                        $this->curl->setOpt(\CURLOPT_ENCODING, 'identity');
+                        $curl->setOpt(\CURLOPT_ENCODING, 'identity');
+                        $this->_prepareResponseBody($curl);
 
-                        $result = $this->curl->exec();
+                        $result = $curl->exec();
                     }
                 }
             }
@@ -2361,6 +2364,30 @@ class Request implements \IteratorAggregate, RequestInterface
         $new = clone $this;
 
         $new->timeout = $timeout;
+
+        return $new;
+    }
+
+    /**
+     * Abort the request with a "NetworkErrorException" if the response body has more bytes.
+     *
+     * Without it, there is no limit: the server decides how much memory the response needs, and a small response with gzip
+     * can become about 1000 times larger. The limit is for the decoded body, also of a download.
+     *
+     * INFO: with "CURLOPT_HEADER", the headers of the response count, too.
+     *
+     * @param int|null $bytes <p>null === no limit</p>
+     *
+     * @return static
+     */
+    public function withMaxResponseSize(?int $bytes): self
+    {
+        if ($bytes !== null && $bytes < 0) {
+            throw new \InvalidArgumentException('Invalid maximum response size provided: ' . $bytes);
+        }
+
+        $new = clone $this;
+        $new->max_response_size = $bytes;
 
         return $new;
     }
@@ -3630,6 +3657,27 @@ class Request implements \IteratorAggregate, RequestInterface
         }
 
         $curl->setRetry($this->_createRetryDecider());
+    }
+
+    /**
+     * Where the response body is written to, and its maximum size.
+     */
+    private function _prepareResponseBody(Curl $curl): void
+    {
+        if ($this->file_path_for_download) {
+            $curl->download($this->file_path_for_download);
+            $curl->setOpt(\CURLOPT_CUSTOMREQUEST, 'GET');
+            $curl->setOpt(\CURLOPT_HTTPGET, true);
+            $this->disableAutoParsing();
+        }
+
+        if ($this->max_response_size !== null) {
+            if (isset($this->additional_curl_opts[\CURLOPT_WRITEFUNCTION]) || isset($this->additional_curl_opts[\CURLOPT_FILE])) {
+                throw new ClientErrorException('"withMaxResponseSize()" can not be used together with "CURLOPT_WRITEFUNCTION" or "CURLOPT_FILE".');
+            }
+
+            $curl->setMaxResponseSize($this->max_response_size);
+        }
     }
 
     /**
