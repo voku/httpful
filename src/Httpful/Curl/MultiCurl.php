@@ -64,6 +64,11 @@ final class MultiCurl
      */
     private $cookies = [];
 
+    /**
+     * @var bool
+     */
+    private $hasFailedRequest = false;
+
     public function __construct()
     {
         $this->multiCurl = \curl_multi_init();
@@ -150,7 +155,8 @@ final class MultiCurl
         $this->queueHandle($curl);
 
         // Use tmpfile() or php://temp to avoid "Too many open files" error.
-        if (\is_callable($mixed_filename)) {
+        // INFO: a string is always a file name, also if there is a function with this name
+        if (\is_callable($mixed_filename) && !\is_string($mixed_filename)) {
             $curl->downloadCompleteCallback = $mixed_filename;
             $curl->downloadFileName = null;
             $curl->fileHandle = \tmpfile();
@@ -165,7 +171,8 @@ final class MultiCurl
             $curl->downloadFileName = $download_filename;
 
             // Attempt to resume download only when a temporary download file exists and is not empty.
-            if (\is_file($download_filename) && $filesize = \filesize($download_filename)) {
+            $filesize = Curl::getResumableSize($download_filename);
+            if ($filesize > 0) {
                 $first_byte_position = $filesize;
                 $range = $first_byte_position . '-';
                 $curl->setRange($range);
@@ -269,6 +276,11 @@ final class MultiCurl
 
         $this->isStarted = true;
 
+        // Without new requests, the result of the last ones stays.
+        if ($this->curls !== []) {
+            $this->hasFailedRequest = false;
+        }
+
         $concurrency = $this->concurrency;
         if ($concurrency > \count($this->curls)) {
             $concurrency = \count($this->curls);
@@ -320,6 +332,7 @@ final class MultiCurl
                                     );
                                 }
                             } else {
+                                $this->hasFailedRequest = $this->hasFailedRequest || $curl->curlError;
                                 $curl->execDone();
 
                                 // Remove completed instance from active curls.
@@ -349,6 +362,17 @@ final class MultiCurl
         $this->isStarted = false;
 
         return $this;
+    }
+
+    /**
+     * Did one of the requests of the last "start()" get no response, e.g. because of a refused connection? A response with
+     * an HTTP error like 404 is still a response.
+     *
+     * @return bool
+     */
+    public function hasFailedRequest(): bool
+    {
+        return $this->hasFailedRequest;
     }
 
     /**
@@ -399,7 +423,9 @@ final class MultiCurl
         }
 
         $curl->setRetry($this->retry);
-        $curl->setCookies($this->cookies);
+        if ($this->cookies !== []) {
+            $curl->setCookies($this->cookies);
+        }
 
         $curlRes = $curl->getCurl();
         if ($curlRes === false) {

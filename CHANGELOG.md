@@ -28,6 +28,27 @@
 - security: new method `withMaxResponseSize()`: a response body with more bytes ends in a `NetworkErrorException`. The
   limit is for the decoded body, because a small response with gzip can become about 1000 times larger (194 KB needed
   400 MB of memory in a test). There is still no limit without this method, so use it for servers that you do not trust.
+- security: error messages and `NetworkErrorException` no longer contain the login, the query and the fragment of the
+  URL, because they often end in a log. `$exception->getRequest()->getUri()` still has the complete URL.
+- security: `Response::debugInfo()` shows `***` instead of secrets in the URL and in the headers, e.g. for
+  `Authorization`, `Cookie`, `X-Api-Key` or `?token=`. The bodies are still shown unchanged.
+- security: the default user agent is now only `Http/PhpClient`. Before, it told every server the versions of PHP, cURL
+  and your web server, and the user agent of your visitor. Use `withUserAgent()` for your own one.
+- security: `withCookie()` and `withAddedCookie()` throw an `InvalidArgumentException` for a `;` in the name or the value
+  and for a `=` in the name, because the value could add more cookies. Use `rawurlencode()` for such a value.
+- security: `Uri::withHost()` and `Uri::fromParts()` throw an `InvalidArgumentException` for a host with a login, a path or
+  a port, e.g. `good.example@evil.example`. Use `withPort()` for the port.
+- security: a download does not write through a symbolic link any more, and only resumes a file of the same user
+- security: a file name for a download is always a file name: before, `withDownload('phpinfo')` called this function
+- fix `withParam()` and `withParams()`: the parameters were not sent
+- fix the query of a URL: it is sent as it is. Before, `?id=1&id=2` was sent as `?id=2`, `?a.b=1` as `?a_b=1` and `?flag`
+  as `?flag=`, which also broke signed URLs.
+- fix `withBasicAuth()` without a password or without a username (e.g. a token as password): no login was sent
+- fix `withClientSideCertificateAuth()`: it changed the request it was called on, now it returns a changed copy
+- fix the promise of `sendAsync()` and `ClientPromise`: it is `rejected` if a request got no response, e.g. because of a
+  refused connection. Before, it was always `fulfilled`. An HTTP error like 404 is a response.
+- fix `ClientMulti`: every request had an empty `Cookie` header, and a cookie from `withCurlOption(CURLOPT_COOKIE, ...)`
+  was lost
 - fix `withDownload()` together with `withRetry()`: the file started with the body of the failed response, e.g. an error
   page, and the request was successful
 - fix `withDownload()` together with `enableRetryByPossibleEncodingError()`: there was no file if the second try worked

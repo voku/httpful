@@ -887,6 +887,9 @@ class Response implements ResponseInterface
      * body).  Useful for logging, debugging, or building descriptive exception
      * messages.
      *
+     * Secrets in the URL and in the headers are replaced with "***", if their name says so (e.g. "Authorization",
+     * "Cookie", "X-Api-Key" or "?token="). The bodies are not changed.
+     *
      * @return string
      */
     public function debugInfo(): string
@@ -896,10 +899,10 @@ class Response implements ResponseInterface
         // ---- Request section (available when the response was produced by a Request) ----
         if ($this->request !== null) {
             $lines[] = '--- Request ---';
-            $lines[] = $this->request->getMethod() . ' ' . (string) $this->request->getUri();
+            $lines[] = $this->request->getMethod() . ' ' . self::_hideSecrets('', (string) $this->request->getUri());
 
             foreach ($this->request->getHeaders() as $name => $values) {
-                $lines[] = $name . ': ' . \implode(', ', (array) $values);
+                $lines[] = $name . ': ' . self::_hideSecrets((string) $name, \implode(', ', (array) $values));
             }
 
             $requestBody = (string) $this->request->getBody();
@@ -919,7 +922,7 @@ class Response implements ResponseInterface
         $lines[] = '--- Response Headers ---';
 
         foreach ($this->headers->toArray() as $name => $values) {
-            $lines[] = $name . ': ' . \implode(', ', (array) $values);
+            $lines[] = $name . ': ' . self::_hideSecrets((string) $name, \implode(', ', (array) $values));
         }
 
         $lines[] = '';
@@ -1066,5 +1069,32 @@ class Response implements ResponseInterface
         }
 
         return Setup::setupGlobalMimeType($parse_with)->parse((string) $body);
+    }
+
+    /**
+     * @param string $name  the name of the header, or an empty string for a URL
+     * @param string $value
+     *
+     * @return string
+     */
+    private static function _hideSecrets(string $name, string $value): string
+    {
+        // INFO: "WWW-Authenticate" is no secret
+        $secret = '/auth(?!enticate)|cookie|credential|jwt|key(?![a-z])|pass(?:code|phrase|wd|word|(?![a-z]))|pwd|secret|session|sid(?![a-z])|sig(?:nature)?(?![a-z])|token/i';
+
+        if (\preg_match($secret, $name) === 1) {
+            return '***';
+        }
+
+        // the login and the parameters of a URL, also in a header like "Location"
+        return (string) \preg_replace_callback(
+            '~(?<=//)[^/?#\s]*(?=@)|(?<=[?&#;])([^=&#;\s]++=)[^&#;\s]*+~',
+            static function (array $match) use ($secret): string {
+                $parameter = $match[1] ?? '';
+
+                return $parameter !== '' && \preg_match($secret, \urldecode($parameter)) !== 1 ? $match[0] : $parameter . '***';
+            },
+            $value
+        );
     }
 }

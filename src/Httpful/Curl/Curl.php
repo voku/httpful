@@ -289,7 +289,8 @@ final class Curl
         $this->downloadStart = 0;
 
         // Use tmpfile() or php://temp to avoid "Too many open files" error.
-        if (\is_callable($filename_or_callable)) {
+        // INFO: a string is always a file name, also if there is a function with this name
+        if (\is_callable($filename_or_callable) && !\is_string($filename_or_callable)) {
             $this->downloadCompleteCallback = $filename_or_callable;
             $this->downloadFileName = null;
             $this->fileHandle = \tmpfile();
@@ -304,17 +305,19 @@ final class Curl
             $this->downloadFileName = $download_filename;
 
             // Attempt to resume download only when a temporary download file exists and is not empty.
-            if (
-                \is_file($download_filename)
-                &&
-                $file_size = \filesize($download_filename)
-            ) {
+            $file_size = self::getResumableSize($download_filename);
+            if ($file_size > 0) {
                 $this->downloadStart = $file_size;
                 $range = $file_size . '-';
                 $this->setRange($range);
                 $this->fileHandle = \fopen($download_filename, 'ab');
             } else {
-                $this->fileHandle = \fopen($download_filename, 'wb');
+                if (\is_link($download_filename) || \is_file($download_filename)) {
+                    \unlink($download_filename);
+                }
+
+                // Never write into a file or a link that somebody else has put there.
+                $this->fileHandle = \fopen($download_filename, 'xb');
             }
 
             // Move the downloaded temporary file to the destination save path.
@@ -335,6 +338,29 @@ final class Curl
         $this->setFile($this->fileHandle);
 
         return $this;
+    }
+
+    /**
+     * The size of an unfinished download, or 0 if it has to start again: the name of the file is known, so in a shared
+     * directory it can also be a link, or a file of somebody else.
+     *
+     * @param string $file
+     *
+     * @return int<0, max>
+     *
+     * @internal
+     */
+    public static function getResumableSize(string $file): int
+    {
+        if (\is_link($file) || !\is_file($file)) {
+            return 0;
+        }
+
+        if (\function_exists('posix_geteuid') && \fileowner($file) !== \posix_geteuid()) {
+            return 0;
+        }
+
+        return (int) \filesize($file);
     }
 
     /**

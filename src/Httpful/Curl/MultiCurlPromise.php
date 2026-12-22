@@ -107,7 +107,8 @@ class MultiCurlPromise implements Promise
      *
      * When this method returns, the request has been resolved and the appropriate callable has terminated.
      *
-     * When called with the unwrap option
+     * It returns no response, use "then()" for that. The promise is rejected if a request got no response, e.g. because of
+     * a refused connection. An HTTP error like 404 is a response.
      *
      * @param bool $unwrap Whether to return resolved value / throw reason or not
      *
@@ -115,21 +116,20 @@ class MultiCurlPromise implements Promise
      */
     public function wait($unwrap = true)
     {
-        if ($unwrap) {
-            $this->clientMulti->start();
-            $this->state = Promise::FULFILLED;
-
-            return $this->clientMulti;
-        }
-
         try {
             $this->clientMulti->start();
-            $this->state = Promise::FULFILLED;
+            $this->state = $this->clientMulti->hasFailedRequest() ? Promise::REJECTED : Promise::FULFILLED;
         } catch (\ErrorException $e) {
+            if ($unwrap) {
+                $this->state = Promise::REJECTED;
+
+                throw $e;
+            }
+
             $this->_error((string) $e);
         }
 
-        return null;
+        return $unwrap ? $this->clientMulti : null;
     }
 
     /**

@@ -95,7 +95,10 @@ class Uri implements UriInterface
             $parts = \parse_url($uri);
 
             if ($parts === false) {
-                throw new \InvalidArgumentException("Unable to parse URI: {$uri}");
+                // Without its parts, everything after the scheme can belong to the password.
+                $withoutSecrets = \preg_replace('~^((?:[a-z][a-z0-9+.-]*+:)?+(?://)?+).*@.*+|(?<=[?#]).*+~is', '$1***', $uri);
+
+                throw new \InvalidArgumentException('Unable to parse URI: ' . $withoutSecrets);
             }
 
             $this->_applyParts($parts);
@@ -837,6 +840,11 @@ class Uri implements UriInterface
     {
         if ($this->host === '' && ($this->scheme === 'http' || $this->scheme === 'https')) {
             $this->host = self::HTTP_DEFAULT_HOST;
+        }
+
+        // e.g. "user@host" or "host/path" would lead to another host
+        if (\preg_match('~^(?:[^\x00-\x20\x7F/?#@:\\\\\[\]]*+|\[[0-9a-z:.%_\~-]++\])$~D', $this->host) !== 1) {
+            throw new \InvalidArgumentException('The host of a URI is not valid');
         }
 
         if ($this->getAuthority() === '') {
