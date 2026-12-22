@@ -278,6 +278,11 @@ class Request implements \IteratorAggregate, RequestInterface
     private $file_path_for_download;
 
     /**
+     * @var int|null
+     */
+    private $max_response_size;
+
+    /**
      * The Client::get, Client::post, ... syntax is preferred as it is more readable.
      *
      * @param string|null  $method   Http Method
@@ -628,6 +633,14 @@ class Request implements \IteratorAggregate, RequestInterface
             $curl->setOpt(\CURLOPT_CUSTOMREQUEST, 'GET');
             $curl->setOpt(\CURLOPT_HTTPGET, true);
             $this->disableAutoParsing();
+        }
+
+        if ($this->max_response_size !== null) {
+            if (isset($this->additional_curl_opts[\CURLOPT_WRITEFUNCTION]) || isset($this->additional_curl_opts[\CURLOPT_FILE])) {
+                throw new ClientErrorException('"withMaxResponseSize()" can not be used together with "CURLOPT_WRITEFUNCTION" or "CURLOPT_FILE".');
+            }
+
+            $curl->setMaxResponseSize($this->max_response_size);
         }
 
         return $this;
@@ -2361,6 +2374,28 @@ class Request implements \IteratorAggregate, RequestInterface
         $new = clone $this;
 
         $new->timeout = $timeout;
+
+        return $new;
+    }
+
+    /**
+     * Abort the request with a "NetworkErrorException" if the response body has more bytes.
+     *
+     * Without it, there is no limit: the server decides how much memory the response needs, and a small response with gzip
+     * can become about 1000 times larger. The limit is for the decoded body, also of a download.
+     *
+     * @param int|null $bytes <p>null === no limit</p>
+     *
+     * @return static
+     */
+    public function withMaxResponseSize(?int $bytes): self
+    {
+        if ($bytes !== null && $bytes < 0) {
+            throw new \InvalidArgumentException('Invalid maximum response size provided: ' . $bytes);
+        }
+
+        $new = clone $this;
+        $new->max_response_size = $bytes;
 
         return $new;
     }

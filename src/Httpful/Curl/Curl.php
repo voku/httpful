@@ -158,6 +158,13 @@ final class Curl
     private $headerCallbackData;
 
     /**
+     * The limit and the already received body, see "setMaxResponseSize()".
+     *
+     * @var \stdClass|null
+     */
+    private $limitedBody;
+
+    /**
      * @param string $base_url
      */
     public function __construct($base_url = '')
@@ -344,6 +351,18 @@ final class Curl
         } else {
             $this->rawResponse = \curl_multi_getcontent($ch);
             $this->curlErrorMessage = \curl_error($ch);
+        }
+
+        if ($this->limitedBody !== null) {
+            if ($this->limitedBody->size > $this->limitedBody->max) {
+                $this->curlErrorCode = \CURLE_FILESIZE_EXCEEDED;
+                $this->curlErrorMessage = 'The response body is larger than ' . $this->limitedBody->max . ' bytes.';
+            } elseif ($this->curlErrorCode === 0 && $this->fileHandle === null) {
+                $this->rawResponse = $this->limitedBody->content;
+            }
+
+            $this->limitedBody->size = 0;
+            $this->limitedBody->content = '';
         }
 
         $this->curlError = $this->curlErrorCode !== 0;
@@ -843,6 +862,46 @@ final class Curl
     }
 
     /**
+     * Abort the transfer if the body has more bytes. The decoded bytes are counted: with gzip, a small response can become
+     * about 1000 times larger, and "setMaxFilesize()" only knows the bytes from the network.
+     *
+     * INFO: this replaces CURLOPT_FILE, so call it after "download()".
+     *
+     * @param int $bytes
+     *
+     * @return void
+     *
+     * @internal
+     */
+    public function setMaxResponseSize(int $bytes)
+    {
+        $body = new \stdClass();
+        $body->max = $bytes;
+        $body->size = 0;
+        $body->content = '';
+        $this->limitedBody = $body;
+
+        $file = \is_resource($this->fileHandle) ? $this->fileHandle : null;
+        $this->setOpt(\CURLOPT_WRITEFUNCTION, static function ($ch, string $data) use ($body, $file): int {
+            $length = \strlen($data);
+            $body->size += $length;
+
+            if ($body->size > $body->max) {
+                // any other value than the length aborts the transfer
+                return -1;
+            }
+
+            if ($file !== null) {
+                return (int) \fwrite($file, $data);
+            }
+
+            $body->content .= $data;
+
+            return $length;
+        });
+    }
+
+    /**
      * @param int   $option
      * @param mixed $value
      *
@@ -1193,7 +1252,8 @@ final class Curl
     private function createHeaderCallback($header_callback_data)
     {
         return static function ($ch, $header) use ($header_callback_data) {
-            if (\preg_match('/^Set-Cookie:\s*([^=]+)=([^;]+)/mi', $header, $cookie) === 1) {
+            // INFO: "\s*+", because many spaces before "=;" are very slow otherwise
+            if (\preg_match('/^Set-Cookie:\s*+([^=]+)=([^;]+)/mi', $header, $cookie) === 1) {
                 $header_callback_data->responseCookies[$cookie[1]] = \trim($cookie[2], " \n\r\t\0\x0B");
             }
             $header_callback_data->rawResponseHeaders .= $header;

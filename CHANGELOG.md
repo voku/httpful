@@ -25,6 +25,10 @@
 - security: the name and the value of a header can no longer end with a line feed
 - security: `(string) $response` no longer calls `unserialize()` on the body, so the remote server can not create
   objects with it
+- security: new method `withMaxResponseSize()`: a response body with more bytes ends in a `NetworkErrorException`. The
+  limit is for the decoded body, because a small response with gzip can become about 1000 times larger (194 KB needed
+  400 MB of memory in a test). There is still no limit without this method, so use it for servers that you do not trust.
+- security: a response header with a very long cookie name of spaces no longer needs seconds of CPU time
 - fix `(string) $response` for an empty JSON array or object, or an empty form: `[]` instead of `a:0:{}`
 
 ## 4.0.1 (2026-12-18)

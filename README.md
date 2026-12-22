@@ -122,6 +122,18 @@ echo $response->getTransferHttpVersion() . "\n";
 echo $response->getTotalTime() . "\n";
 ```
 
+There is no limit for the size of a response by default, and a small response with gzip can become about 1000 times larger.
+Set a limit for servers that you do not trust; a larger response ends in a `NetworkErrorException`:
+
+```php
+<?php
+
+$response = \Httpful\Request::get('https://api.example.com/items')
+    ->withMaxResponseSize(10 * 1024 * 1024) // decoded bytes, also for a download
+    ->withTimeout(10)
+    ->send();
+```
+
 TLS certificates are verified by default (peer and host name). For a private CA, pass its bundle with
 `withCaBundle()`; only for a test server with a self-signed certificate turn verification off explicitly:
 
