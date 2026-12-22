@@ -106,7 +106,6 @@ final class RedirectToOtherHostTest extends TestCase
             'upper case'                         => ['HTTP://OTHER.TEST/request-echo.php'],
             'the first host as a user name'      => ['http://first.test@other.test/request-echo.php'],
             'the first host and port as a login' => ['http://first.test:80@other.test/request-echo.php'],
-            'a vertical tab before the slashes'  => ["\x0B//other.test/request-echo.php"],
         ];
     }
 
@@ -119,6 +118,16 @@ final class RedirectToOtherHostTest extends TestCase
 
         static::assertSame('/request-echo.php', $echo['uri']);
         self::assertNoSecrets($echo);
+    }
+
+    public function testAnUnusualLocationGetsNoSecrets(): void
+    {
+        // cURL 8.5 goes to the other host, cURL 8.18 reads it as a path on the first host
+        $metaData = self::prepare(Request::get(self::redirect("\x0B//other.test/request-echo.php")))->send()->getMetaData();
+
+        static::assertSame(1, $metaData['redirect_count']);
+        static::assertStringContainsString('Accept-Language: de', $metaData['request_header']);
+        static::assertStringNotContainsString('secret', $metaData['request_header']);
     }
 
     /**
@@ -371,7 +380,7 @@ final class RedirectToOtherHostTest extends TestCase
     public function testTooManyRedirectsStillHaveTheirOwnMessage(): void
     {
         $this->expectException(NetworkErrorException::class);
-        $this->expectExceptionMessage('Maximum (1) redirects followed');
+        $this->expectExceptionMessage('Number of redirects hit maximum amount');
 
         self::prepare(Request::get(self::redirect(self::redirect(self::FIRST))))->followRedirects(1)->send();
     }
@@ -443,7 +452,7 @@ final class RedirectToOtherHostTest extends TestCase
 
         $curl->setOpt(\CURLOPT_URL, self::redirect(self::redirect(self::FIRST, 307), 307));
         $curl->exec();
-        static::assertStringContainsString('Maximum (1) redirects followed', (string) $curl->getCurlErrorMessage());
+        static::assertStringContainsString('Number of redirects hit maximum amount', (string) $curl->getCurlErrorMessage());
 
         $curl->setOpt(\CURLOPT_URL, self::redirect(self::OTHER, 307));
         $curl->exec();
