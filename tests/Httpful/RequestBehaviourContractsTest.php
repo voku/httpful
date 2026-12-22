@@ -349,28 +349,17 @@ final class RequestBehaviourContractsTest extends TestCase
         }
     }
 
-    public function testUserAgentAppendsServerSoftwareAndBrowserAgent(): void
+    public function testTheUserAgentSaysNothingAboutTheServerOrTheVisitor(): void
     {
         $backup = $_SERVER;
 
         try {
             $_SERVER['SERVER_SOFTWARE'] = 'nginx/1.2.3';
             $_SERVER['HTTP_USER_AGENT'] = 'browser/4.5';
-            unset($_SERVER['TERM_PROGRAM'], $_SERVER['TERM_PROGRAM_VERSION']);
-
-            $userAgent = Request::get('http://example.com/')->buildUserAgent();
-
-            static::assertStringStartsWith('User-Agent: Http/PhpClient (cURL/', $userAgent);
-            static::assertStringEndsWith(' PHP/' . \PHP_VERSION . ' (' . \PHP_OS . ') nginx/1.2.3 browser/4.5)', $userAgent);
-
-            unset($_SERVER['SERVER_SOFTWARE']);
             $_SERVER['TERM_PROGRAM'] = 'term';
             $_SERVER['TERM_PROGRAM_VERSION'] = '7';
 
-            static::assertStringEndsWith(
-                ' PHP/' . \PHP_VERSION . ' (' . \PHP_OS . ') term/7 browser/4.5)',
-                Request::get('http://example.com/')->buildUserAgent()
-            );
+            static::assertSame('User-Agent: Http/PhpClient', Request::get('http://example.com/')->buildUserAgent());
         } finally {
             $_SERVER = $backup;
         }

@@ -351,9 +351,7 @@ class Request implements \IteratorAggregate, RequestInterface
             throw new NetworkErrorException('Unable to initialize cURL.');
         }
 
-        if ($this->params === []) {
-            $this->_uriPrep();
-        }
+        $this->_uriPrep();
 
         if ($this->payload === []) {
             $this->serialized_payload = null;
@@ -385,7 +383,7 @@ class Request implements \IteratorAggregate, RequestInterface
 
         $ch = $curl->getCurl();
         if ($ch === false) {
-            throw new NetworkErrorException('Unable to connect to "' . $this->uri . '". => "curl_init" === false');
+            throw new NetworkErrorException('Unable to connect to "' . $this->_uriWithoutSecrets() . '". => "curl_init" === false');
         }
 
         $curl->setOpt(\CURLOPT_IPRESOLVE, \CURL_IPRESOLVE_WHATEVER);
@@ -539,7 +537,7 @@ class Request implements \IteratorAggregate, RequestInterface
         $url = \parse_url((string) $this->uri);
 
         if (\is_array($url) === false) {
-            throw new ClientErrorException('Unable to connect to "' . $this->uri . '". => "parse_url" === false');
+            throw new ClientErrorException('Unable to connect to "' . $this->_uriWithoutSecrets() . '". => "parse_url" === false');
         }
 
         $path = ($url['path'] ?? '/') . (isset($url['query']) ? '?' . $url['query'] : '');
@@ -654,7 +652,8 @@ class Request implements \IteratorAggregate, RequestInterface
      *
      * Any existing query string parameters, either passed as part of the URI
      * via uri() method, or passed via get() and friends will be preserved,
-     * with additional parameters (added via params() or param()) appended.
+     * with additional parameters (added via withParams() or withParam()) appended.
+     * An additional parameter replaces the existing one with the same name.
      *
      * @internal
      *
@@ -666,27 +665,35 @@ class Request implements \IteratorAggregate, RequestInterface
             throw new ClientErrorException('Unable to connect. => "uri" === null');
         }
 
-        $url = \parse_url((string) $this->uri);
-        $originalParams = [];
+        $query = $this->uri->getQuery();
 
-        if ($url !== false) {
-            if (
-                isset($url['query'])
-                &&
-                $url['query']
-            ) {
-                \parse_str($url['query'], $originalParams);
+        if ($this->params === []) {
+            // A query without a parameter ("?&") is dropped.
+            if (\trim($query, '&') === '') {
+                $this->_withUri($this->uri->withQuery(''), true);
             }
 
-            $params = \array_merge($originalParams, $this->params);
-        } else {
-            $params = $this->params;
+            return;
         }
 
-        // A query that parses to no parameters ("?&") is dropped.
-        if ($params !== [] || \strpos((string) $this->uri, '?') !== false) {
-            $this->_withUri($this->uri->withQuery(\http_build_query($params)));
+        // The other parameters stay as they are, because "parse_str()" would change them, e.g. "?id=1&id=2" or "?a.b=1".
+        $pairs = [];
+        foreach (\explode('&', $query) as $pair) {
+            $name = \urldecode(\explode('=', $pair, 2)[0]);
+            // "a[b]" belongs to the parameter "a[b]" and to the array "a"
+            $isReplaced = \array_key_exists($name, $this->params) || \array_key_exists(\explode('[', $name, 2)[0], $this->params);
+            if ($pair !== '' && !$isReplaced) {
+                $pairs[] = $pair;
+            }
         }
+
+        $params = \http_build_query($this->params, '', '&', \PHP_QUERY_RFC3986);
+        if ($params !== '') {
+            $pairs[] = $params;
+        }
+
+        // The host does not change, so a "Host" header that was set by hand has to stay.
+        $this->_withUri($this->uri->withQuery(\implode('&', $pairs)), true);
     }
 
     /**
@@ -704,44 +711,15 @@ class Request implements \IteratorAggregate, RequestInterface
     }
 
     /**
+     * The default user agent. It contains no versions and nothing about the server or its visitor.
+     *
      * @return string
+     *
+     * @see Request::withUserAgent()
      */
     public function buildUserAgent(): string
     {
-        $user_agent = 'User-Agent: Http/PhpClient (cURL/';
-        $curl = \curl_version();
-
-        if ($curl && isset($curl['version'])) {
-            $user_agent .= $curl['version'];
-        } else {
-            $user_agent .= '?.?.?';
-        }
-
-        $user_agent .= ' PHP/' . \PHP_VERSION . ' (' . \PHP_OS . ')';
-
-        if (isset($_SERVER['SERVER_SOFTWARE'])) {
-            $tmp = \preg_replace('~PHP/[\d\.]+~U', '', $_SERVER['SERVER_SOFTWARE']);
-            if (\is_string($tmp)) {
-                $user_agent .= ' ' . $tmp;
-            }
-        } else {
-            if (isset($_SERVER['TERM_PROGRAM'])) {
-                $user_agent .= " {$_SERVER['TERM_PROGRAM']}";
-            }
-
-            if (isset($_SERVER['TERM_PROGRAM_VERSION'])) {
-                $user_agent .= "/{$_SERVER['TERM_PROGRAM_VERSION']}";
-            }
-        }
-
-        if (isset($_SERVER['HTTP_USER_AGENT'])) {
-            $user_agent .= " {$_SERVER['HTTP_USER_AGENT']}";
-        }
-
-        $user_agent .= ')';
-
-        // The user agent of the visitor is a part of it: a line break would end the header.
-        return (string) \preg_replace('/[\x00-\x1F\x7F]++/', ' ', $user_agent);
+        return 'User-Agent: Http/PhpClient';
     }
 
     /**
@@ -776,7 +754,7 @@ class Request implements \IteratorAggregate, RequestInterface
      */
     public function withClientSideCertificateAuth($cert, $key, $passphrase = null, $ssl_key_type = 'PEM'): self
     {
-        return $this->clientSideCertAuth($cert, $key, $passphrase, $ssl_key_type);
+        return (clone $this)->clientSideCertAuth($cert, $key, $passphrase, $ssl_key_type);
     }
 
     /**
@@ -1735,7 +1713,8 @@ class Request implements \IteratorAggregate, RequestInterface
      */
     public function hasBasicAuth(): bool
     {
-        return $this->password && $this->username;
+        // An empty password is allowed, and some APIs expect the token as password without a username.
+        return (string) $this->username !== '' || (string) $this->password !== '';
     }
 
     /**
@@ -2600,11 +2579,13 @@ class Request implements \IteratorAggregate, RequestInterface
      * @param string $name
      * @param string $value
      *
+     * @throws \InvalidArgumentException if the name or the value would change the other cookies
+     *
      * @return static
      */
     public function withAddedCookie(string $name, string $value): self
     {
-        return $this->withAddedHeader('Cookie', "{$name}={$value}");
+        return $this->withAddedHeader('Cookie', self::_cookiePair($name, $value));
     }
 
     /**
@@ -3007,11 +2988,13 @@ class Request implements \IteratorAggregate, RequestInterface
      * @param string $name
      * @param string $value
      *
+     * @throws \InvalidArgumentException if the name or the value would change the other cookies
+     *
      * @return static
      */
     public function withCookie(string $name, string $value): self
     {
-        return $this->withHeader('Cookie', "{$name}={$value}");
+        return $this->withHeader('Cookie', self::_cookiePair($name, $value));
     }
 
     /**
@@ -3569,7 +3552,7 @@ class Request implements \IteratorAggregate, RequestInterface
         }
 
         if ($curl === null) {
-            throw new NetworkErrorException('Unable to build the response for "' . $this->uri . '". => "curl" === null');
+            throw new NetworkErrorException('Unable to build the response for "' . $this->_uriWithoutSecrets() . '". => "curl" === null');
         }
 
         if ($result === false) {
@@ -3580,7 +3563,7 @@ class Request implements \IteratorAggregate, RequestInterface
                 $this->_error($curlErrorString);
 
                 $exception = new NetworkErrorException(
-                    'Unable to connect to "' . $this->uri . '": ' . $curlErrorNumber . ' ' . $curlErrorString,
+                    'Unable to connect to "' . $this->_uriWithoutSecrets() . '": ' . $curlErrorNumber . ' ' . $curlErrorString,
                     $curlErrorNumber,
                     null,
                     $curl,
@@ -3592,9 +3575,9 @@ class Request implements \IteratorAggregate, RequestInterface
                 throw $exception;
             }
 
-            $this->_error('Unable to connect to "' . $this->uri . '".');
+            $this->_error('Unable to connect to "' . $this->_uriWithoutSecrets() . '".');
 
-            throw new NetworkErrorException('Unable to connect to "' . $this->uri . '".');
+            throw new NetworkErrorException('Unable to connect to "' . $this->_uriWithoutSecrets() . '".');
         }
 
         $curl_info = $curl->getInfo();
@@ -4213,6 +4196,28 @@ class Request implements \IteratorAggregate, RequestInterface
         $new->strict_ssl = $strict;
 
         return $new;
+    }
+
+    /**
+     * A ";" would add another cookie.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private static function _cookiePair(string $name, string $value): string
+    {
+        if (\strpbrk($name, '=;') !== false || \strpos($value, ';') !== false) {
+            throw new \InvalidArgumentException('The name of a cookie can not contain "=" or ";", and its value can not contain ";". Use "rawurlencode()" for such a value.');
+        }
+
+        return $name . '=' . $value;
+    }
+
+    /**
+     * The URI for error messages, they often end in a log: without the login, the query and the fragment.
+     */
+    private function _uriWithoutSecrets(): string
+    {
+        return (string) \preg_replace(['~(?<=//)[^/?#]*(?=@)~', '~(?<=[?#]).*+~s'], '***', (string) $this->uri);
     }
 
     /**

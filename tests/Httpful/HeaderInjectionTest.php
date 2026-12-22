@@ -96,7 +96,7 @@ final class HeaderInjectionTest extends TestCase
         static::assertStringContainsString(Mime::JSON, $headers['accept']);
     }
 
-    public function testTheUserAgentOfTheVisitorCanNotAddAHeader(): void
+    public function testTheUserAgentOfTheVisitorIsNotSent(): void
     {
         $before = $_SERVER['HTTP_USER_AGENT'] ?? null;
         $_SERVER['HTTP_USER_AGENT'] = "Browser/1.0\r\nX-Other: 1\n";
@@ -113,7 +113,7 @@ final class HeaderInjectionTest extends TestCase
 
         $headers = \json_decode((string) $body, true)['headers'];
 
-        static::assertStringEndsWith(' Browser/1.0 X-Other: 1 )', $headers['user-agent']);
+        static::assertSame('Http/PhpClient', $headers['user-agent']);
         static::assertArrayNotHasKey('x-other', $headers);
         static::assertArrayHasKey('accept', $headers);
     }

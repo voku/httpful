@@ -99,9 +99,14 @@ $promise = \Httpful\Request::get('https://api.example.com/items')
     ->authenticateWithBearerToken('secret-token')
     ->sendAsync();
 
-$response = $promise->wait();
+$promise->then(static function (\Httpful\Response $response) {
+    echo $response->getStatusCode() . "\n";
+});
 
-echo $response->getCode() . "\n";
+$promise->wait();
+
+// "rejected" without a response, e.g. for a refused connection
+echo $promise->getState() . "\n";
 ```
 
 ```php

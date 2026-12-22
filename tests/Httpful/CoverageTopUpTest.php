@@ -285,7 +285,7 @@ final class CoverageTopUpTest extends TestCase
     }
 
     // =========================================================================
-    // Request – buildUserAgent with SERVER_SOFTWARE / TERM_PROGRAM
+    // Request – buildUserAgent without SERVER_SOFTWARE / TERM_PROGRAM
     // =========================================================================
 
     public function testBuildUserAgentWithServerSoftware(): void
@@ -300,7 +300,7 @@ final class CoverageTopUpTest extends TestCase
 
         $_SERVER = $backup;
 
-        static::assertStringContainsString('Apache', $userAgent);
+        static::assertStringNotContainsString('Apache', $userAgent);
     }
 
     public function testBuildUserAgentWithTermProgram(): void
@@ -316,7 +316,7 @@ final class CoverageTopUpTest extends TestCase
 
         $_SERVER = $backup;
 
-        static::assertStringContainsString('iTerm.app/3.5.0', $userAgent);
+        static::assertStringNotContainsString('iTerm', $userAgent);
     }
 
     public function testBuildUserAgentWithHttpUserAgent(): void
@@ -331,7 +331,7 @@ final class CoverageTopUpTest extends TestCase
 
         $_SERVER = $backup;
 
-        static::assertStringContainsString('MyBrowser/1.0', $userAgent);
+        static::assertStringNotContainsString('MyBrowser', $userAgent);
     }
 
     // =========================================================================

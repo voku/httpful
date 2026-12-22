@@ -49,7 +49,7 @@
         "Break_": {
             "ignore": [
                 // no other active handle matches
-                "Httpful\\Curl\\MultiCurl::start::338"
+                "Httpful\\Curl\\MultiCurl::start::351"
             ]
         },
         "CastInt": {
@@ -65,8 +65,6 @@
             "ignoreSourceCodeByRegex": [
                 // inside an is_string() check
                 "return \\(string\\) \\$this->raw_body;",
-                // concatenation casts
-                "\\$lines\\[\\] = \\$this->request->getMethod\\(\\) \\. ' ' \\. \\(string\\) \\$this->request->getUri\\(\\);",
                 // implode() casts
                 "\\$lines\\[\\] = \\(string\\) \\$this->body;"
             ]
@@ -114,7 +112,7 @@
         "FunctionCallRemoval": {
             "ignore": [
                 // the handle is closed next
-                "Httpful\\Curl\\MultiCurl::start::332"
+                "Httpful\\Curl\\MultiCurl::start::345"
             ],
             "ignoreSourceCodeByRegex": [
                 // freed at the end of the function
@@ -143,8 +141,8 @@
         "IfNegation": {
             "ignore": [
                 // the handle is closed afterwards anyway
-                "Httpful\\Curl\\Curl::download::323",
-                "Httpful\\Curl\\MultiCurl::addDownload::177"
+                "Httpful\\Curl\\Curl::download::326",
+                "Httpful\\Curl\\MultiCurl::addDownload::184"
             ]
         },
         "Increment": {
@@ -246,12 +244,12 @@
                 // the lookup falls back to $fallback
                 "Httpful\\Response::_normalizeTransferHttpVersion::593",
                 // an int version always matches the protocol version it was set with
-                "Httpful\\Request::_resolveCurlHttpVersion::3814",
-                "Httpful\\Request::_resolveCurlHttpVersion::3823",
+                "Httpful\\Request::_resolveCurlHttpVersion::3795",
+                "Httpful\\Request::_resolveCurlHttpVersion::3804",
                 // cache hit
-                "Httpful\\Request::_updateHostFromUri::4228",
+                "Httpful\\Request::_updateHostFromUri::4231",
                 // same URI
-                "Httpful\\Request::_withUri::4327",
+                "Httpful\\Request::_withUri::4330",
                 // the property is null already
                 "Httpful\\Stream::detach::193"
             ]
