@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 4.1.0 (2026-12-22)
+
+This release fixes several security issues, please update. Some of the fixes change the behavior, e.g. of redirects to
+another host. They are in a minor version, so that you get them with a normal update.
 
 - security: every request has its own cURL handle. Before, a request shared the handle with all of its copies (every
   `with*()` call returns a copy) and with the requests from `Request::fromTemplate()`, and cURL options stay set on a
