@@ -356,9 +356,12 @@ final class Curl
         $this->responseCookies = $this->headerCallbackData->responseCookies;
         $this->headerCallbackData->rawResponseHeaders = '';
         $this->headerCallbackData->responseCookies = [];
+        $redirectError = isset($this->headerCallbackData->redirectGuard) ? $this->headerCallbackData->redirectGuard->finish($this->getCurlHandle()) : '';
 
         // Include additional error code information in error message when possible.
-        if ($this->curlError && \function_exists('curl_strerror')) {
+        if ($redirectError !== '' && $this->curlErrorCode === \CURLE_TOO_MANY_REDIRECTS) {
+            $this->curlErrorMessage = $redirectError;
+        } elseif ($this->curlError && \function_exists('curl_strerror')) {
             $this->curlErrorMessage = \curl_strerror($this->curlErrorCode) . (empty($this->curlErrorMessage) ? '' : ': ' . $this->curlErrorMessage);
         }
 
@@ -974,6 +977,20 @@ final class Curl
     }
 
     /**
+     * @param RedirectGuard|null $redirectGuard
+     *
+     * @return void
+     *
+     * @internal
+     */
+    public function setRedirectGuard(?RedirectGuard $redirectGuard)
+    {
+        if ($this->headerCallbackData !== null) {
+            $this->headerCallbackData->redirectGuard = $redirectGuard;
+        }
+    }
+
+    /**
      * @param string $referer
      *
      * @return $this
@@ -1180,6 +1197,10 @@ final class Curl
                 $header_callback_data->responseCookies[$cookie[1]] = \trim($cookie[2], " \n\r\t\0\x0B");
             }
             $header_callback_data->rawResponseHeaders .= $header;
+
+            if (isset($header_callback_data->redirectGuard)) {
+                $header_callback_data->redirectGuard->onHeader($ch, $header);
+            }
 
             return \strlen($header);
         };

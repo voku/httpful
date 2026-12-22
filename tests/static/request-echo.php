@@ -16,6 +16,13 @@ if (isset($_GET['redirect']) && (int) $_GET['redirect'] > 0) {
     exit;
 }
 
+if (isset($_GET['location'])) {
+    \header('Location: ' . (string) $_GET['location'], true, (int) ($_GET['code'] ?? 302));
+    if (!isset($_GET['digest'])) {
+        exit;
+    }
+}
+
 if (isset($_GET['cookie'])) {
     \header('Set-Cookie: ' . (string) $_GET['cookie']);
 }
