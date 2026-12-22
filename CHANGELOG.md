@@ -9,6 +9,20 @@
   A copy therefore opens a new connection; sending the same request object again still reuses its connection.
   The copies of a request with `withCookieJar()` or `withCookieFile()` still share their cookies, but these cookies are
   no longer sent with requests that have no or another cookie jar.
+- security: a redirect to another host (also to another port, or from https to http) no longer gets your own headers,
+  e.g. `X-Api-Key`: only headers like `Accept*`, `Content-*` and `User-Agent` are sent on. cURL already did this for
+  `Authorization` and `Cookie`. The redirect from http to https on the same host still gets the other headers.
+  The same applies to `withCurlOption()` with `CURLOPT_COOKIE` and `CURLOPT_REFERER`, and with cURL 8.18 to the cookies
+  from `withCookieFile()` and `withCookieJar()`: another host got the cookies of the first host.
+  The body is no longer sent to another host either: a redirect which needs it (e.g. 307 or 308) is not followed and
+  ends in a `NetworkErrorException`; 301, 302 and 303 are followed without the body, as before.
+  If you trust all of these hosts, `withCurlOption(CURLOPT_UNRESTRICTED_AUTH, true)` sends everything to them, also the
+  login.
+- security: `withCacheControl()`, `withContentCharset()`, `withContentEncoding()`, `withContentType()`,
+  `withExpectedType()` and `withMimeType()` accept no line breaks and other control characters, like `withHeader()`:
+  they throw an `InvalidArgumentException`. In the default user agent (it contains the user agent of the visitor),
+  they are replaced with a space.
+- security: the name and the value of a header can no longer end with a line feed
 - security: `(string) $response` no longer calls `unserialize()` on the body, so the remote server can not create
   objects with it
 - fix `(string) $response` for an empty JSON array or object, or an empty form: `[]` instead of `a:0:{}`

@@ -6,6 +6,7 @@ namespace Httpful;
 
 use Httpful\Curl\Curl;
 use Httpful\Curl\MultiCurl;
+use Httpful\Curl\RedirectGuard;
 use Httpful\Exception\ClientErrorException;
 use Httpful\Exception\NetworkErrorException;
 use Httpful\Exception\RequestException;
@@ -544,6 +545,11 @@ class Request implements \IteratorAggregate, RequestInterface
         // DEBUG
         //var_dump($this->_headers->toArray(), $this->_raw_headers);
 
+        // cURL sends the same "Host" header itself. If it is set here, cURL 8.18 also uses this host for the cookies after a
+        // redirect, so another host would get the cookies of this one.
+        $host = ($url['host'] ?? '') . (isset($url['port']) ? ':' . $url['port'] : '');
+        $headers = \array_values(\array_diff($headers, ['Host: ' . $host]));
+
         if ($sendsBody) {
             // cURL sets the Content-Length of the body itself. The raw headers show it, but a header set here would also
             // be sent on the GET without a body that follows a 302 redirect, and the server would wait for that body.
@@ -583,8 +589,34 @@ class Request implements \IteratorAggregate, RequestInterface
             $curl->setOpt(\CURLOPT_SHARE, $this->curlCookies);
         }
 
+        $redirectGuard = null;
+        if (empty($this->additional_curl_opts[\CURLOPT_UNRESTRICTED_AUTH])) {
+            // A download is sent as GET (see below), so these options have no effect on it.
+            $bodyOptions = $this->file_path_for_download ? [] : $this->additional_curl_opts;
+            $uploads = !empty($bodyOptions[\CURLOPT_UPLOAD]) || !empty($bodyOptions[\CURLOPT_PUT]);
+            $keepsBody = (int) ($bodyOptions[\CURLOPT_POSTREDIR] ?? 0);
+
+            $redirectGuard = new RedirectGuard(
+                $this->additional_curl_opts[\CURLOPT_HTTPHEADER] ?? $headers,
+                $sendsBody || $uploads || !\in_array($bodyOptions[\CURLOPT_POSTFIELDS] ?? '', ['', false, []], true),
+                // cURL changes a POST to a GET, but not an upload
+                \array_keys(\array_filter([
+                    301 => !$uploads && !($keepsBody & \CURL_REDIR_POST_301),
+                    302 => !$uploads && !($keepsBody & \CURL_REDIR_POST_302),
+                    303 => !($keepsBody & \CURL_REDIR_POST_303),
+                ])),
+                $this->additional_curl_opts[\CURLOPT_MAXREDIRS] ?? ($this->follow_redirects ? $this->max_redirects : self::MAX_REDIRECTS_DEFAULT)
+            );
+        }
+        $curl->setRedirectGuard($redirectGuard);
+
         // If there are some additional curl opts that the user wants to set, we can tack them in here.
         foreach ($this->additional_curl_opts as $curlOpt => $curlVal) {
+            if ($redirectGuard !== null && ($curlOpt === \CURLOPT_HEADERFUNCTION || $curlOpt === \CURLOPT_WRITEHEADER)) {
+                $curlOpt = \CURLOPT_HEADERFUNCTION;
+                $curlVal = $redirectGuard->createHeaderFunction($curlVal);
+            }
+
             $curl->setOpt($curlOpt, $curlVal);
         }
 
@@ -708,7 +740,8 @@ class Request implements \IteratorAggregate, RequestInterface
 
         $user_agent .= ')';
 
-        return $user_agent;
+        // The user agent of the visitor is a part of it: a line break would end the header.
+        return (string) \preg_replace('/[\x00-\x1F\x7F]++/', ' ', $user_agent);
     }
 
     /**
@@ -1023,6 +1056,11 @@ class Request implements \IteratorAggregate, RequestInterface
     /**
      * If the response is a 301 or 302 redirect, automatically
      * send off another request to that location
+     *
+     * Another host (also another port, or from https to http) gets no headers which could contain a secret, e.g.
+     * "Authorization", "Cookie" or your own headers, and no body: a redirect which would send the body to another host
+     * (e.g. 307) ends in a NetworkErrorException. If you trust all of these hosts, you can send everything to them via
+     * "withCurlOption(\CURLOPT_UNRESTRICTED_AUTH, true)".
      *
      * @param bool $follow follow or not to follow or maximal number of redirects
      *
@@ -2797,7 +2835,7 @@ class Request implements \IteratorAggregate, RequestInterface
             return $new;
         }
 
-        $new->cache_control = $cache_control;
+        $new->cache_control = self::_headerValue($cache_control);
 
         return $new;
     }
@@ -2816,7 +2854,7 @@ class Request implements \IteratorAggregate, RequestInterface
             return $new;
         }
 
-        $new->content_charset = UTF8::normalize_encoding($charset);
+        $new->content_charset = UTF8::normalize_encoding(self::_headerValue($charset));
 
         return $new;
     }
@@ -2848,7 +2886,7 @@ class Request implements \IteratorAggregate, RequestInterface
     {
         $new = clone $this;
 
-        $new->content_encoding = $encoding;
+        $new->content_encoding = self::_headerValue($encoding);
 
         return $new;
     }
@@ -3656,6 +3694,16 @@ class Request implements \IteratorAggregate, RequestInterface
     }
 
     /**
+     * A value which becomes a part of a header: the rules are the same as for "withHeader()".
+     *
+     * @throws \InvalidArgumentException
+     */
+    private static function _headerValue(string $value): string
+    {
+        return (new Headers(['X' => $value]))->toArray()['X'][0];
+    }
+
+    /**
      * @return bool
      */
     private static function _isRetryableError(Curl $curl, bool $retry_connection_refused): bool
@@ -4166,7 +4214,7 @@ class Request implements \IteratorAggregate, RequestInterface
             $mime = $fallback;
         }
 
-        $this->content_type = Mime::getFullMime($mime);
+        $this->content_type = self::_headerValue(Mime::getFullMime($mime));
 
         if ($this->isUpload()) {
             $this->serialize_payload_method = static::SERIALIZE_PAYLOAD_NEVER;
@@ -4191,7 +4239,7 @@ class Request implements \IteratorAggregate, RequestInterface
             $mime = $fallback;
         }
 
-        $this->expected_type = Mime::getFullMime($mime);
+        $this->expected_type = self::_headerValue(Mime::getFullMime($mime));
 
         return $this;
     }
@@ -4209,7 +4257,7 @@ class Request implements \IteratorAggregate, RequestInterface
             return $this;
         }
 
-        $this->expected_type = Mime::getFullMime($mime);
+        $this->expected_type = self::_headerValue(Mime::getFullMime($mime));
         $this->content_type = $this->expected_type;
 
         if ($this->isUpload()) {

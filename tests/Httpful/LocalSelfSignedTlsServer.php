@@ -16,8 +16,9 @@ final class LocalSelfSignedTlsServer
 {
     /**
      * @param callable(string): void $test
+     * @param string                 $response the whole HTTP response, the path of its URL is "/response"
      */
-    public static function withServer(callable $test): void
+    public static function withServer(callable $test, string $response = ''): void
     {
         $directory = \sys_get_temp_dir() . '/httpful-tls-' . \bin2hex(\random_bytes(8));
         if (!\mkdir($directory, 0700)) {
@@ -26,7 +27,10 @@ final class LocalSelfSignedTlsServer
 
         $key = $directory . '/key.pem';
         $certificate = $directory . '/cert.pem';
-        $log = $directory . '/openssl.log';
+        $responseFile = $directory . '/response';
+        \file_put_contents($responseFile, $response);
+        // no files here: Infection replaces the file streams, so proc_open() would fail for every mutant
+        $descriptors = [['null'], ['null'], ['null']];
         $server = null;
 
         try {
@@ -36,11 +40,7 @@ final class LocalSelfSignedTlsServer
                     '-days', '1', '-subj', '/CN=localhost',
                     '-keyout', $key, '-out', $certificate,
                 ],
-                [
-                    0 => ['file', '/dev/null', 'r'],
-                    1 => ['file', $log, 'a'],
-                    2 => ['file', $log, 'a'],
-                ],
+                $descriptors,
                 $pipes
             );
 
@@ -67,16 +67,13 @@ final class LocalSelfSignedTlsServer
 
             $server = \proc_open(
                 [
-                    'openssl', 's_server', '-www',
+                    'openssl', 's_server', $response === '' ? '-www' : '-HTTP',
                     '-accept', '127.0.0.1:' . $port,
                     '-cert', $certificate, '-key', $key,
                 ],
-                [
-                    0 => ['file', '/dev/null', 'r'],
-                    1 => ['file', $log, 'a'],
-                    2 => ['file', $log, 'a'],
-                ],
-                $pipes
+                $descriptors,
+                $pipes,
+                $directory
             );
 
             if (!\is_resource($server)) {
@@ -112,7 +109,7 @@ final class LocalSelfSignedTlsServer
                 \proc_close($server);
             }
 
-            foreach ([$key, $certificate, $log] as $file) {
+            foreach ([$key, $certificate, $responseFile] as $file) {
                 if (\is_file($file)) {
                     \unlink($file);
                 }
