@@ -143,7 +143,7 @@
         "IfNegation": {
             "ignore": [
                 // the handle is closed afterwards anyway
-                "Httpful\\Curl\\Curl::download::306",
+                "Httpful\\Curl\\Curl::download::323",
                 "Httpful\\Curl\\MultiCurl::addDownload::177"
             ]
         },
@@ -246,12 +246,12 @@
                 // the lookup falls back to $fallback
                 "Httpful\\Response::_normalizeTransferHttpVersion::593",
                 // an int version always matches the protocol version it was set with
-                "Httpful\\Request::_resolveCurlHttpVersion::3801",
-                "Httpful\\Request::_resolveCurlHttpVersion::3810",
+                "Httpful\\Request::_resolveCurlHttpVersion::3814",
+                "Httpful\\Request::_resolveCurlHttpVersion::3823",
                 // cache hit
-                "Httpful\\Request::_updateHostFromUri::4215",
+                "Httpful\\Request::_updateHostFromUri::4228",
                 // same URI
-                "Httpful\\Request::_withUri::4314",
+                "Httpful\\Request::_withUri::4327",
                 // the property is null already
                 "Httpful\\Stream::detach::193"
             ]

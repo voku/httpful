@@ -28,6 +28,9 @@
 - security: new method `withMaxResponseSize()`: a response body with more bytes ends in a `NetworkErrorException`. The
   limit is for the decoded body, because a small response with gzip can become about 1000 times larger (194 KB needed
   400 MB of memory in a test). There is still no limit without this method, so use it for servers that you do not trust.
+- fix `withDownload()` together with `withRetry()`: the file started with the body of the failed response, e.g. an error
+  page, and the request was successful
+- fix `withDownload()` together with `enableRetryByPossibleEncodingError()`: there was no file if the second try worked
 - security: a response header with a very long cookie name of spaces no longer needs seconds of CPU time
 - fix `(string) $response` for an empty JSON array or object, or an empty form: `[]` instead of `a:0:{}`
 

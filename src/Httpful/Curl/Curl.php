@@ -158,6 +158,13 @@ final class Curl
     private $headerCallbackData;
 
     /**
+     * The size of the file before a resumed download.
+     *
+     * @var int<0, max>
+     */
+    private $downloadStart = 0;
+
+    /**
      * The limit and the already received body, see "setMaxResponseSize()".
      *
      * @var \stdClass|null
@@ -200,6 +207,14 @@ final class Curl
                 ++$this->retries;
                 if ($this->remainingRetries) {
                     --$this->remainingRetries;
+                }
+
+                // A download must not start with the body of the failed response.
+                if (\is_resource($this->fileHandle)) {
+                    // cURL has an own buffer for the file
+                    \fflush($this->fileHandle);
+                    \ftruncate($this->fileHandle, $this->downloadStart);
+                    \fseek($this->fileHandle, $this->downloadStart);
                 }
             }
         }
@@ -271,6 +286,8 @@ final class Curl
      */
     public function download($filename_or_callable)
     {
+        $this->downloadStart = 0;
+
         // Use tmpfile() or php://temp to avoid "Too many open files" error.
         if (\is_callable($filename_or_callable)) {
             $this->downloadCompleteCallback = $filename_or_callable;
@@ -292,8 +309,8 @@ final class Curl
                 &&
                 $file_size = \filesize($download_filename)
             ) {
-                $first_byte_position = $file_size;
-                $range = $first_byte_position . '-';
+                $this->downloadStart = $file_size;
+                $range = $file_size . '-';
                 $this->setRange($range);
                 $this->fileHandle = \fopen($download_filename, 'ab');
             } else {
@@ -702,6 +719,7 @@ final class Curl
             $this->curl = \curl_init();
         }
 
+        $this->limitedBody = null;
         $this->initialize('');
     }
 
@@ -1320,6 +1338,11 @@ final class Curl
         // responses as the return value of curl_exec(). Without this,
         // curl_exec() will revert to returning boolean values.
         $this->setOpt(\CURLOPT_RETURNTRANSFER, true);
+
+        // The next request must not skip the start of its response.
+        if ($this->downloadStart > 0) {
+            $this->setOpt(\CURLOPT_RANGE, null);
+        }
     }
 
     /**

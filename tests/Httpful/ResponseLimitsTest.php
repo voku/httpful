@@ -32,6 +32,16 @@ final class ResponseLimitsTest extends TestCase
             });
     }
 
+    /**
+     * @param array<string, int|string> $query
+     */
+    private static function failingRequest(array $query): Request
+    {
+        return self::request([])->withUriFromString(
+            'http://' . \TEST_SERVER . '/failed-first-response.php?' . \http_build_query($query + ['id' => \uniqid('', true)])
+        );
+    }
+
     private static function assertTooLarge(Request $request, int $limit): void
     {
         try {
@@ -175,6 +185,137 @@ final class ResponseLimitsTest extends TestCase
         \ksort($errors);
         static::assertSame(['bytes=1000&gzip=1' => \str_repeat('a', 1000), 'bytes=500&gzip=1' => \str_repeat('a', 500)], $bodies);
         static::assertSame(['bytes=1001&gzip=1' => [\CURLE_FILESIZE_EXCEEDED, ''], 'bytes=200000&gzip=1' => [\CURLE_FILESIZE_EXCEEDED, '']], $errors);
+    }
+
+    /**
+     * @return array<string, array{array<string, int|string>, string, int|null}>
+     */
+    public function provideFailedDownloads(): array
+    {
+        $tests = [];
+        foreach (['503' => ['fail' => 503], 'gzip' => ['fail' => 'gzip'], 'gzip twice' => ['fail' => 'gzip', 'fails' => 2]] as $fail => $query) {
+            foreach (['new' => '', 'resumed' => '0123456'] as $name => $part) {
+                foreach ([null, 1000] as $limit) {
+                    $tests[$fail . ', ' . $name . ', limit ' . ($limit ?? 'none')] = [$query, $part, $limit];
+                }
+            }
+        }
+
+        return $tests;
+    }
+
+    /**
+     * The body of a failed response is not a part of the file, and it does not count for the limit.
+     *
+     * @dataProvider provideFailedDownloads
+     *
+     * @param array<string, int|string> $query
+     */
+    public function testDownloadAfterFailedResponse(array $query, string $part, ?int $limit): void
+    {
+        $file = \sys_get_temp_dir() . '/httpful-' . \uniqid('', true);
+        $download = static function (int $bytes) use ($query, $limit, $file): Request {
+            return self::failingRequest($query + ['bytes' => $bytes])
+                ->withDownload($file)
+                ->withMaxResponseSize($limit)
+                ->enableRetryByPossibleEncodingError()
+                ->withRetry(1)
+                ->withRetryDelay(0);
+        };
+
+        try {
+            $body = \str_repeat('0123456789', 100);
+            $request = $download(1000);
+            // the second download of the same request is always a new one
+            foreach ([$part, ''] as $content) {
+                \file_put_contents($file . '.pccdownload', $content);
+                static::assertSame($body, $request->send()->getRawBody());
+                static::assertSame($body, \file_get_contents($file));
+                static::assertFileDoesNotExist($file . '.pccdownload');
+                \unlink($file);
+            }
+
+            if ($limit !== null) {
+                \file_put_contents($file . '.pccdownload', $part);
+                try {
+                    $download(1008)->send();
+                    static::fail('The response is larger than the limit.');
+                } catch (NetworkErrorException $e) {
+                    static::assertSame(\CURLE_FILESIZE_EXCEEDED, $e->getCode());
+                }
+                static::assertFileDoesNotExist($file);
+                static::assertFileDoesNotExist($file . '.pccdownload');
+            }
+        } finally {
+            foreach ([$file, $file . '.pccdownload'] as $created) {
+                if (\is_file($created)) {
+                    \unlink($created);
+                }
+            }
+        }
+    }
+
+    /**
+     * @testWith ["", null]
+     *           ["", 1000]
+     *           ["0123456", null]
+     *           ["0123456", 1000]
+     */
+    public function testDownloadAfterFailedResponseWithClientMulti(string $part, ?int $limit): void
+    {
+        $file = \sys_get_temp_dir() . '/httpful-' . \uniqid('', true);
+        \file_put_contents($file . '.pccdownload', $part);
+
+        try {
+            $multi = new ClientMulti();
+            $multi->add_request(
+                self::failingRequest(['fail' => 503, 'bytes' => 1000])
+                    ->withDownload($file)
+                    ->withMaxResponseSize($limit)
+                    ->withRetry(1)
+                    ->withRetryDelay(0)
+            );
+            $multi->start();
+
+            static::assertSame(\str_repeat('0123456789', 100), \file_get_contents($file));
+        } finally {
+            foreach ([$file, $file . '.pccdownload'] as $created) {
+                if (\is_file($created)) {
+                    \unlink($created);
+                }
+            }
+        }
+    }
+
+    /**
+     * Only the range of a resumed download is removed for the next try.
+     */
+    public function testOwnRangeIsKeptAfterFailedResponse(): void
+    {
+        $file = \sys_get_temp_dir() . '/httpful-' . \uniqid('', true);
+
+        try {
+            self::failingRequest(['fail' => 'gzip', 'bytes' => 20])
+                ->withCurlOption(\CURLOPT_RANGE, '15-')
+                ->withDownload($file)
+                ->enableRetryByPossibleEncodingError()
+                ->send();
+            static::assertSame('56789', \file_get_contents($file));
+        } finally {
+            if (\is_file($file)) {
+                \unlink($file);
+            }
+        }
+    }
+
+    public function testResetRemovesTheLimit(): void
+    {
+        $curl = new Curl();
+        $curl->setMaxResponseSize(10);
+        $curl->reset();
+        $curl->setUrl('http://' . \TEST_SERVER . '/large-response.php?bytes=1000');
+
+        static::assertSame(\str_repeat('a', 1000), $curl->exec());
     }
 
     public function testInvalidMaxResponseSize(): void
