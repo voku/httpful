@@ -341,7 +341,9 @@ final class CoverageTopUpTest extends TestCase
     private function resetGlobalErrorHandler(): void
     {
         $ref = new \ReflectionProperty(Setup::class, 'global_error_handler');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->setValue(null, null);
     }
 
@@ -358,7 +360,9 @@ final class CoverageTopUpTest extends TestCase
 
         $req = Request::get('http://example.com/');
         $ref = new \ReflectionMethod($req, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($req, 'test global callable error');
 
         $this->resetGlobalErrorHandler();
@@ -377,7 +381,9 @@ final class CoverageTopUpTest extends TestCase
             });
 
         $ref = new \ReflectionMethod($req, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($req, 'test local callable error');
 
         static::assertSame('test local callable error', $captured);
@@ -430,7 +436,9 @@ final class CoverageTopUpTest extends TestCase
 
         $req = Request::get('http://example.com/');
         $ref = new \ReflectionMethod($req, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($req, 'psr3 global error');
 
         $this->resetGlobalErrorHandler();
@@ -487,7 +495,9 @@ final class CoverageTopUpTest extends TestCase
             ->withErrorHandler($logger);
 
         $ref = new \ReflectionMethod($req, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($req, 'psr3 local error');
 
         static::assertSame(['psr3 local error'], $logger->errors);
@@ -563,7 +573,9 @@ final class CoverageTopUpTest extends TestCase
 
         // $debug is private, set it via reflection
         $refProp = new \ReflectionProperty($req, 'debug');
-        $refProp->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $refProp->setAccessible(true);
+        }
         $refProp->setValue($req, true);
 
         $req->_curlPrep();
@@ -639,7 +651,9 @@ final class CoverageTopUpTest extends TestCase
         $promise = new MultiCurlPromise($multi);
 
         $ref = new \ReflectionMethod($promise, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($promise, 'forced test error');
 
         static::assertSame(\Http\Promise\Promise::REJECTED, $promise->getState());
@@ -1003,7 +1017,9 @@ final class CoverageTopUpTest extends TestCase
 
         // Reset the internal curl handle to null so the fallback also fails
         $refProp = new \ReflectionProperty($req, 'curl');
-        $refProp->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $refProp->setAccessible(true);
+        }
         $refProp->setValue($req, null);
 
         $this->expectException(\Httpful\Exception\NetworkErrorException::class);
@@ -1161,7 +1177,9 @@ final class CoverageTopUpTest extends TestCase
         $promise = new MultiCurlPromise($multi);
 
         $ref = new \ReflectionMethod($promise, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($promise, 'psr3 promise error');
 
         $this->resetGlobalErrorHandler();
@@ -1425,7 +1443,9 @@ final class CoverageTopUpTest extends TestCase
         $req = Request::get('http://example.com/');
 
         $refProp = new \ReflectionProperty($req, 'curl');
-        $refProp->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $refProp->setAccessible(true);
+        }
         $refProp->setValue($req, null);
 
         static::assertFalse($req->hasBeenInitialized());
@@ -1493,7 +1513,9 @@ final class CoverageTopUpTest extends TestCase
 
         // Directly access _setBody via the post factory and add a non-keyed payload
         $refMethod = new \ReflectionMethod($req, '_setBody');
-        $refMethod->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $refMethod->setAccessible(true);
+        }
         $refMethod->invoke($req, 'second_payload', null, null);
 
         $iter = $req->getIterator();
@@ -1513,7 +1535,9 @@ final class CoverageTopUpTest extends TestCase
         $req = Request::post('http://example.com/', 'initial_string', Mime::PLAIN);
 
         $refMethod = new \ReflectionMethod($req, '_setBody');
-        $refMethod->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $refMethod->setAccessible(true);
+        }
         $refMethod->invoke($req, 'value_for_key', 'mykey', null);
 
         $iter = $req->getIterator();
@@ -1703,7 +1727,9 @@ final class CoverageTopUpTest extends TestCase
         $promise = new MultiCurlPromise($multi);
 
         $ref = new \ReflectionMethod($promise, '_error');
-        $ref->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $ref->setAccessible(true);
+        }
         $ref->invoke($promise, 'test multi promise error');
 
         $this->resetGlobalErrorHandler();
@@ -1760,11 +1786,15 @@ final class CoverageTopUpTest extends TestCase
         // Set a header via forceSet directly to a string (not array) to exercise line 384
         $headers = $resp->getHeaders();
         $headersObj = new \ReflectionProperty($resp, 'headers');
-        $headersObj->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $headersObj->setAccessible(true);
+        }
         $headersInstance = $headersObj->getValue($resp);
         // Force a non-array value
         $dataRef = new \ReflectionProperty($headersInstance, 'data');
-        $dataRef->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $dataRef->setAccessible(true);
+        }
         $data = $dataRef->getValue($headersInstance);
         $data['x-force-string'] = 'a-single-string'; // store as string, not array
         $dataRef->setValue($headersInstance, $data);
@@ -1799,10 +1829,14 @@ final class CoverageTopUpTest extends TestCase
 
         // Force a non-array value directly into headers data
         $headersRef = new \ReflectionProperty($req, 'headers');
-        $headersRef->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $headersRef->setAccessible(true);
+        }
         $headersObj = $headersRef->getValue($req);
         $dataRef    = new \ReflectionProperty($headersObj, 'data');
-        $dataRef->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $dataRef->setAccessible(true);
+        }
         $data             = $dataRef->getValue($headersObj);
         $data['x-test']   = 'a-string-value';
         $dataRef->setValue($headersObj, $data);
@@ -1822,10 +1856,14 @@ final class CoverageTopUpTest extends TestCase
 
         // Force the stored value to be a plain string (not an array)
         $headersRef = new \ReflectionProperty($req, 'headers');
-        $headersRef->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $headersRef->setAccessible(true);
+        }
         $headersObj = $headersRef->getValue($req);
         $dataRef    = new \ReflectionProperty($headersObj, 'data');
-        $dataRef->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $dataRef->setAccessible(true);
+        }
         $data           = $dataRef->getValue($headersObj);
         $data['x-test'] = 'plain-string';
         $dataRef->setValue($headersObj, $data);

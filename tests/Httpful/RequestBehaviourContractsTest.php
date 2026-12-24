@@ -40,7 +40,9 @@ final class RequestBehaviourContractsTest extends TestCase
     private static function callPrivate(Request $request, string $method, ...$arguments)
     {
         $reflection = new \ReflectionMethod($request, $method);
-        $reflection->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $reflection->setAccessible(true);
+        }
 
         return $reflection->invokeArgs($reflection->isStatic() ? null : $request, $arguments);
     }

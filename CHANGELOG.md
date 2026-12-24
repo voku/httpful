@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.1 (2026-12-24)
+
+- fix deprecation notices with PHP 8.4 and newer: `curl_close()` for every request, `finfo_close()` in `withAttachment()`
+  and the missing `$escape` parameter for CSV. The behavior is the same as before.
+
 ## 4.1.0 (2026-12-22)
 
 This release fixes several security issues, please update. Some of the fixes change the behavior, e.g. of redirects to

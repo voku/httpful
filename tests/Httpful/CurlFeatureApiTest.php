@@ -23,7 +23,9 @@ final class CurlFeatureApiTest extends TestCase
     private function setPrivateProperty(object $object, string $property, $value): void
     {
         $reflection = new \ReflectionProperty($object, $property);
-        $reflection->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $reflection->setAccessible(true);
+        }
         $reflection->setValue($object, $value);
     }
 

@@ -32,7 +32,7 @@ class CsvMimeHandler implements MimeHandlerInterface
             throw new CsvParseException('Unable to parse response as CSV');
         }
 
-        while (($r = \fgetcsv($fp)) !== false) {
+        while (($r = \fgetcsv($fp, escape: '\\')) !== false) {
             $parsed[] = $r;
         }
 
@@ -59,9 +59,9 @@ class CsvMimeHandler implements MimeHandlerInterface
 
         foreach ($payload as $fields) {
             if ($i++ === 0) {
-                \fputcsv($fp, \array_keys($fields));
+                \fputcsv($fp, \array_keys($fields), escape: '\\');
             }
-            \fputcsv($fp, $fields);
+            \fputcsv($fp, $fields, escape: '\\');
         }
 
         \rewind($fp);

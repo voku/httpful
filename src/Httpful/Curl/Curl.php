@@ -262,7 +262,7 @@ final class Curl
     public function close()
     {
         if ($this->curl !== false) {
-            \curl_close($this->curl);
+            // PHP frees the handle together with the last reference to it; "curl_close()" does nothing since PHP 8.0.
             $this->curl = false;
         }
     }
