@@ -197,7 +197,9 @@ final class RequestImmutabilityContractsTest extends TestCase
     {
         $expected = clone $expected;
         $curl = new \ReflectionProperty(Request::class, 'curl');
-        $curl->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $curl->setAccessible(true);
+        }
         $curl->setValue($expected, $actual->_curl());
 
         static::assertEquals($expected, $actual);

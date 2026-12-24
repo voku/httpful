@@ -33,7 +33,9 @@ final class SetupClientFactoryHttpContractsTest extends TestCase
     private static function setSetupProperty(string $name, $value): void
     {
         $property = new \ReflectionProperty(Setup::class, $name);
-        $property->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $property->setAccessible(true);
+        }
         $property->setValue(null, $value);
     }
 

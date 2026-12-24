@@ -113,10 +113,6 @@
             "ignore": [
                 // the handle is closed next
                 "Httpful\\Curl\\MultiCurl::start::345"
-            ],
-            "ignoreSourceCodeByRegex": [
-                // freed at the end of the function
-                "\\\\finfo_close\\(\\$fInfo\\);"
             ]
         },
         "GreaterThan": {

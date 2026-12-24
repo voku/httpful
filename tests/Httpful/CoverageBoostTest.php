@@ -287,6 +287,16 @@ final class CoverageBoostTest extends TestCase
         static::assertSame('25', $result[2][1]);
     }
 
+    public function testCsvBackslashIsTheEscapeCharacter(): void
+    {
+        $handler = new CsvMimeHandler();
+        // a quote after a backslash is neither doubled nor does it end the field
+        $csv = '"a\\"b","c\\"d"' . "\n" . '"1\\",2",3' . "\n";
+
+        static::assertSame($csv, $handler->serialize([['a\\"b' => '1\\",2', 'c\\"d' => '3']]));
+        static::assertSame([['a\\"b', 'c\\"d'], ['1\\",2', '3']], $handler->parse($csv));
+    }
+
     public function testCsvSerialize(): void
     {
         $handler = new CsvMimeHandler();

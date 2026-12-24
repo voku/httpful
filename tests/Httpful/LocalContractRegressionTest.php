@@ -173,7 +173,9 @@ final class LocalContractRegressionTest extends TestCase
         $multi = new ClientMulti(
             static function () use (&$startedDuringCallback, &$multi) {
                 $isStarted = new \ReflectionProperty($multi->curlMulti, 'isStarted');
-                $isStarted->setAccessible(true);
+                if (\PHP_VERSION_ID < 80100) {
+                    $isStarted->setAccessible(true);
+                }
                 $startedDuringCallback = $isStarted->getValue($multi->curlMulti);
             }
         );
@@ -250,7 +252,9 @@ final class LocalContractRegressionTest extends TestCase
         static::assertSame(408, $curl->getHttpStatusCode());
 
         $isRetryable = new \ReflectionMethod(Request::class, '_isRetryableError');
-        $isRetryable->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $isRetryable->setAccessible(true);
+        }
         static::assertTrue($isRetryable->invoke(null, $curl, false));
     }
 
@@ -269,10 +273,14 @@ final class LocalContractRegressionTest extends TestCase
 
         // Headers only store arrays through the public API; force the defensive scalar case.
         $headers = new \ReflectionProperty($request, 'headers');
-        $headers->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $headers->setAccessible(true);
+        }
         $headerStore = $headers->getValue($request);
         $data = new \ReflectionProperty($headerStore, 'data');
-        $data->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $data->setAccessible(true);
+        }
         $values = $data->getValue($headerStore);
         $values['x-test'] = 'a';
         $data->setValue($headerStore, $values);
@@ -310,7 +318,9 @@ final class LocalContractRegressionTest extends TestCase
     public function testProxyShortcutsDefaultToPort80(): void
     {
         $options = new \ReflectionProperty(Request::class, 'additional_curl_opts');
-        $options->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $options->setAccessible(true);
+        }
 
         $request = new Request();
         static::assertSame('proxy.test:80', $options->getValue($request->withProxy('proxy.test'))[\CURLOPT_PROXY]);
